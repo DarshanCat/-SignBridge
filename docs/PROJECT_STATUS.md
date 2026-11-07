@@ -1,5 +1,9 @@
 # Project status
 
+## Frame rate augmentation with 8 seeds per arm (2026-11-07)
+
+Seeds 3 to 7 trained for both the baseline CNN and the `--fps-augment 6 12.5` CNN (same settings, `--no-test`; validation only, test split not read, disclosure list unchanged). With all 8 seeds the validation macro-F1 means are, baseline then augmented: 12.5 fps 0.9127 then 0.9161, 8 fps 0.8883 then 0.9020, 6.7 fps 0.8856 then 0.8955. The difference at 6.7 fps is +1.0 point (Welch 95 percent interval -0.7 to +2.7, paired -1.4 to +3.4), higher in 4 of 8 seeds: no clear effect. The earlier 3 seed impression (+1.4) was not confirmed. The augmented arm varies more between seeds (SD 0.018 against 0.013 at 6.7 fps; seed 5 stopped early at 0.863). Not adopted; no test evaluation. See `docs/evaluation/FPS_AUGMENT_8SEEDS.md`.
+
 ## Frame rate augmentation for the CNN (2026-11-07)
 
 `training/augment.py` (`thin_to_rate`, `fps_augment`), `train --fps-augment LOW HIGH` (off by default, no random numbers drawn when off, so old runs stay reproducible; `tests/test_fps_augment.py`). CNN, 3 seeds, same settings as the baseline, `--fps-augment 6 12.5`, validation only (`--no-test`; test split not read, disclosure list unchanged). Validation macro-F1 mean, baseline then augmented: 12.5 fps 0.9127 then 0.9150, 8 fps 0.8792 then 0.9004, 6.7 fps 0.8812 then 0.8955. Per seed at 6.7 fps the change is +4.5, +1.7 and -1.9 points; no interval over the three seeds excludes zero, so there is no clear gain with three seeds although the mean favours augmentation. Not adopted into the live model and no test evaluation done. See `docs/evaluation/FPS_AUGMENT.md`.
