@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "SignBridge: Indian Sign Language translation prototype",
-  description: "Academic prototype for bidirectional ISL and English translation with an anime avatar.",
+  description: "Academic prototype for bidirectional ISL and English translation with a 3D avatar.",
 };
 
 export const viewport: Viewport = {

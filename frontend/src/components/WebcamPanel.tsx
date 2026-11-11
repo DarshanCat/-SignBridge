@@ -9,6 +9,7 @@ import { AvatarStage, StageBadge, StageCaption } from "./ui/AvatarStage";
 import { SequencePlayer } from "@/lib/avatar/player";
 import type { AvatarKind } from "./avatar/GlbHumanoid";
 import { avatarLabel } from "@/lib/avatar/labels";
+import { OverlayToggle, overlayCanvasClass } from "./conversation/OverlayToggle";
 import type { LandmarkCapture } from "./useLandmarkCapture";
 
 type Check =
@@ -25,6 +26,7 @@ export function WebcamPanel({
   backendUp: boolean;
 }) {
   const { state, extractor, error, stats, runId, videoRef, canvasRef, start, stop, getBuffer } = capture;
+  const [showOverlay, setShowOverlay] = useState(true);
   // Results are tagged with the camera run that produced them and only shown for the current run, so stopping the
   // camera (or restarting it) discards old and late results without any state reset.
   const [checkState, setCheckState] = useState<{ runId: number; value: Check }>({ runId: -1, value: { kind: "idle" } });
@@ -79,7 +81,7 @@ export function WebcamPanel({
 
       <div className="relative mx-auto mt-3 max-w-3xl overflow-hidden rounded-3xl border border-edge/50 bg-cam text-camfg" style={cameraBoxStyle(capture.resolution)}>
         <video ref={videoRef} playsInline muted className="h-full w-full object-cover" aria-label="Webcam preview" />
-        <canvas ref={canvasRef} width={capture.resolution?.width ?? 640} height={capture.resolution?.height ?? 480} className="pointer-events-none absolute inset-0 h-full w-full" />
+        <canvas ref={canvasRef} width={capture.resolution?.width ?? 640} height={capture.resolution?.height ?? 480} className={overlayCanvasClass(showOverlay)} />
         <FramingGuide capture={capture} />
         {!running && (
           <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-camfg">
@@ -90,6 +92,10 @@ export function WebcamPanel({
               : "Camera is off. Video stays in your browser and is never recorded or uploaded."}
           </p>
         )}
+      </div>
+
+      <div className="mt-2">
+        <OverlayToggle on={showOverlay} onChange={setShowOverlay} />
       </div>
 
       <CaptureHints capture={capture} />

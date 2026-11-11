@@ -14,7 +14,7 @@ export function avatarNote(kind: AvatarKind | null): string {
     case "rocketbox":
       return "realistic model (Microsoft Rocketbox Female_Adult_03, MIT licence) from /avatar/rocketbox_f03.vrm; the face is neutral with blinking, no emotional or grammatical expression is shown";
     case "vrm":
-      return "anime model (VRM) from /avatar/signer.vrm; the face, blinking and head markers are rule-based approximations, not signer reviewed";
+      return "anime model (VRM) from /avatar/signer.vrm; the face is neutral with blinking, no emotional or grammatical expression is shown";
     case "glb":
       return "Mixamo model from /avatar/signer.glb (terms not yet confirmed)";
     case "procedural":
@@ -24,9 +24,8 @@ export function avatarNote(kind: AvatarKind | null): string {
   }
 }
 
-/** What the sentence's non manual markers (negation, questions) look like on this avatar. */
+/** What the sentence's non manual markers (negation, questions) look like on every avatar: a small head movement, never a facial expression. */
 export function nmmNote(kind: AvatarKind | null): string {
-  if (kind === "vrm") return "Shown as a small rule-based head movement and a mild facial expression (approximations, not signer-validated).";
-  if (kind === "rocketbox") return "Shown only as a small rule-based head movement (an approximation); the face stays neutral and blinks.";
-  return "Shown only as a small rule-based head movement (an approximation; no face is animated).";
+  void kind;
+  return "Shown only as a small rule-based head movement (an approximation, not signer-validated); the face stays neutral and blinks.";
 }

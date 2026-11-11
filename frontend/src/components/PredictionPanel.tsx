@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { API_URL } from "@/lib/api";
 import { FrameQueue } from "@/lib/frameQueue";
 import { shortcutHelp } from "@/lib/shortcuts";
+import { alignConfidences, percent, type AcceptedSign, type GlossChip } from "@/lib/conversation";
 import { BUFFER_FRAMES, type LandmarkFrame } from "@/lib/landmarks";
 import {
   connectPredict,
@@ -15,15 +16,13 @@ import {
   type SequenceUpdate,
   type StreamStatus,
 } from "@/lib/predictSocket";
+import { SignToTextDetails } from "./conversation/SignToTextDetails";
+import { unrecognizedText, type SignLogEntry } from "./useContinuousSigning";
 import { useShortcuts } from "./useShortcuts";
 
 const CHUNK_MS = 250;
-
-interface LogEntry {
-  id: number;
-  accepted: boolean;
-  text: string;
-}
+/** Landmark extraction rate measured with the CPU delegate in headless Chrome (docs/evaluation/LATENCY.md); a slower or faster device covers a longer or shorter time with the same 60 frames. */
+const MEASURED_FPS = 6.7;
 
 /**
  * Module A prediction panel: the landmark buffer, the state of the live prediction WebSocket, and the recognized signs.
@@ -59,7 +58,8 @@ export function PredictionPanel({
   const [waiting, setWaiting] = useState(false);
   const [continuous, setContinuous] = useState(false);
   const [stream, setStream] = useState<{ runId: number; value: StreamStatus } | null>(null);
-  const [log, setLog] = useState<LogEntry[]>([]);
+  const [log, setLog] = useState<SignLogEntry[]>([]);
+  const [accepted, setAccepted] = useState<AcceptedSign[]>([]);
   const client = useRef<PredictClient | null>(null);
   const nextId = useRef(1);
 
@@ -75,8 +75,10 @@ export function PredictionPanel({
         setResult({ runId, value });
       },
       onSign: (s: LiveSign) => {
-        const pct = (s.confidence * 100).toFixed(0);
-        setLog((l) => [...l.slice(-5), { id: nextId.current++, accepted: s.accepted, text: s.accepted ? `${s.gloss} (${pct}%)` : `Unrecognized sign (best guess ${pct}%)` }]);
+        const gloss = s.gloss || s.label.toUpperCase(); // the same name the server puts in the sequence
+        const text = s.accepted ? `${gloss} (${percent(s.confidence)})` : unrecognizedText(s.confidence, s.threshold);
+        setLog((l) => [...l.slice(-5), { id: nextId.current++, accepted: s.accepted, gloss: s.accepted ? gloss : null, confidence: s.confidence, text }]);
+        if (s.accepted) setAccepted((a) => [...a.slice(-99), { gloss, confidence: s.confidence }]);
       },
       onStream: (value: StreamStatus) => setStream({ runId, value }),
       onSequence: (u: SequenceUpdate) => setStream((s) => ({ runId, value: { active: false, frames_seen: s?.value.frames_seen ?? 0, sequence: u.sequence, english: u.english } })),
@@ -126,15 +128,20 @@ export function PredictionPanel({
   useEffect(() => {
     onHeard?.({ sequence: heardSequence ?? [], english: heardEnglish, signing: heardSigning });
   }, [heardSequence, heardEnglish, heardSigning, onHeard]);
+  const chips: GlossChip[] = (st?.sequence ?? []).map((g, i) => ({ gloss: g, confidence: alignConfidences(st?.sequence ?? [], accepted)[i] ?? null, noClip: false }));
   const pct = Math.min(100, Math.round((bufferFrames / BUFFER_FRAMES) * 100));
   const btn = "btn btn-sm";
 
   useShortcuts({
-    undo: ready && continuous && st?.sequence.length ? () => client.current?.undo() : undefined,
+    undo: ready && continuous && st?.sequence.length ? undoSign : undefined,
     clear: ready ? clearAll : undefined,
     record: ready && !continuous && bufferFrames > 0 && !waiting ? recognize : undefined,
   });
 
+  function undoSign() {
+    client.current?.undo();
+    setAccepted((a) => a.slice(0, -1));
+  }
   function recognize() {
     setWaiting(true);
     setProblem(null);
@@ -145,6 +152,7 @@ export function PredictionPanel({
     setResult(null);
     setStream(null);
     setLog([]);
+    setAccepted([]);
   }
 
   return (
@@ -200,35 +208,15 @@ export function PredictionPanel({
 
           {continuous ? (
             <div className="space-y-2" aria-live="polite">
-              <p className={`text-sm ${st?.active ? "text-goodfg" : "text-ink2"}`}>
-                {st?.active ? "Signing…" : "Resting. Sign now, then lower your hands."}
-              </p>
+              <SignToTextDetails signing={!!st?.active} chips={chips} english={st?.english ?? ""} log={log} />
               <div className="flex flex-wrap gap-2">
-                {(st?.sequence ?? []).map((g, i) => (
-                  <span key={`${g}-${i}`} className="tag tag-info !px-3 !py-1 !text-sm">
-                    {g}
-                  </span>
-                ))}
-                {!st?.sequence.length && <span className="text-sm text-ink2">No signs yet.</span>}
-              </div>
-              {st?.english && <p className="text-base font-medium">{st.english}</p>}
-              <div className="flex flex-wrap gap-2">
-                <button className={btn} onClick={() => client.current?.undo()} disabled={!st?.sequence.length}>
+                <button className={btn} onClick={undoSign} disabled={!st?.sequence.length}>
                   <Undo2 size={16} aria-hidden /> Undo last sign
                 </button>
                 <button className={btn} onClick={clearAll}>
                   <Eraser size={16} aria-hidden /> Clear
                 </button>
               </div>
-              {log.length > 0 && (
-                <ul className="text-sm text-ink2" aria-label="Recent signs">
-                  {log.map((e) => (
-                    <li key={e.id} className={e.accepted ? "text-ink2" : "text-warnfg"}>
-                      {e.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
             </div>
           ) : (
             <div className="space-y-2">
@@ -244,7 +232,7 @@ export function PredictionPanel({
                   <Eraser size={16} aria-hidden /> Clear sentence
                 </button>
               </div>
-              <p className="text-sm text-ink2">Recognizes one isolated sign from the last ~2 seconds of landmarks.</p>
+              <p className="text-sm text-ink2">Recognizes one isolated sign from the landmark buffer: the last {BUFFER_FRAMES} frames with landmarks. The time this covers depends on how fast your device extracts landmarks (about {Math.round(BUFFER_FRAMES / MEASURED_FPS)} s at the {MEASURED_FPS} frames per second measured on the development machine).</p>
               {shown && (
                 <div aria-live="polite" className="space-y-1 text-sm">
                   {shown.accepted ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SignClip } from "./clip";
-import { Blinker, ExpressionSmoother, FACE, nmmFaceTargets } from "./face";
+import { Blinker, FACE } from "./face";
 import { SequencePlayer } from "./player";
 
 const run = (seed: number, seconds: number, dt = 1 / 60) => {
@@ -53,30 +53,9 @@ describe("blinking", () => {
   });
 });
 
-describe("non-manual markers on the face (rule-based approximations)", () => {
-  const total = 4;
-  it("is all zero when nothing plays or no marker is set", () => {
-    expect(nmmFaceTargets(null)).toEqual({ surprised: 0, sad: 0 });
-    expect(nmmFaceTargets({ tags: [], t: 2, total })).toEqual({ surprised: 0, sad: 0 });
-    expect(nmmFaceTargets({ tags: ["wh-question"], t: 2, total })).toEqual({ surprised: 0, sad: 0 }); // wh keeps only the head tilt
-  });
-
-  it("yes-no questions raise the brows (surprised) and negation frowns (sad), each alone", () => {
-    const yn = nmmFaceTargets({ tags: ["yes-no-question"], t: 2, total });
-    expect(yn.surprised).toBeCloseTo(FACE.yesNoSurprised, 5);
-    expect(yn.sad).toBe(0);
-    const neg = nmmFaceTargets({ tags: ["negation"], t: 2, total });
-    expect(neg.sad).toBeCloseTo(FACE.negationFrown, 5);
-    expect(neg.surprised).toBe(0);
-  });
-
-  it("eases in and out with the same envelope as the head movement and stays at a small weight", () => {
-    const edge = nmmFaceTargets({ tags: ["negation"], t: 0, total });
-    expect(edge.sad).toBe(0);
-    expect(nmmFaceTargets({ tags: ["negation"], t: total, total }).sad).toBe(0);
-    expect(nmmFaceTargets({ tags: ["negation"], t: 0.15, total }).sad).toBeGreaterThan(0);
-    expect(FACE.yesNoSurprised).toBeLessThanOrEqual(0.5);
-    expect(FACE.negationFrown).toBeLessThanOrEqual(0.5);
+describe("non-manual markers and the face", () => {
+  it("the face has no emotional or grammatical expression: only blink constants exist", () => {
+    expect(Object.keys(FACE).sort()).toEqual(["blinkCloseS", "blinkGapS", "blinkHoldS", "blinkOpenS", "doubleBlinkChance"]);
   });
 
   it("the player reports the marker state only while a sentence plays", () => {
@@ -90,21 +69,5 @@ describe("non-manual markers on the face (rule-based approximations)", () => {
     expect(p.nmmState()).toEqual({ tags: ["negation"], t: 0.5, total: 2 });
     p.tick(5);
     expect(p.nmmState()).toBeNull(); // finished
-  });
-});
-
-describe("expression smoothing", () => {
-  it("moves toward the target without overshoot and is nearly frame-rate independent", () => {
-    const at = (dt: number) => {
-      const s = new ExpressionSmoother();
-      let v = { surprised: 0, sad: 0 };
-      for (let t = 0; t < 0.5; t += dt) {
-        v = s.step({ surprised: 0.4, sad: 0 }, dt);
-        expect(v.surprised).toBeLessThanOrEqual(0.4);
-      }
-      return v.surprised;
-    };
-    expect(at(1 / 30)).toBeCloseTo(at(1 / 120), 1);
-    expect(at(1 / 60)).toBeGreaterThan(0.3);
   });
 });

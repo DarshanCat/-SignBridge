@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_URL } from "@/lib/api";
 import { FrameQueue } from "@/lib/frameQueue";
+import { alignConfidences, percent, type AcceptedSign } from "@/lib/conversation";
 import type { LandmarkFrame } from "@/lib/landmarks";
 import { connectPredict, predictUrl, type LiveSign, type PredictChannel, type PredictClient, type StreamStatus } from "@/lib/predictSocket";
 import type { LandmarkCapture } from "./useLandmarkCapture";
@@ -12,8 +13,15 @@ const MAX_LOG = 6;
 export interface SignLogEntry {
   id: number;
   accepted: boolean;
+  /** The recognized gloss, or null for a sign below the threshold (shown as UNRECOGNIZED). */
+  gloss: string | null;
+  /** The model's confidence (0 to 1) for this sign, as reported by the server. */
+  confidence: number;
   text: string;
 }
+
+/** What the interface prints for a sign the model did not accept: the word, the real best-guess confidence and the threshold. */
+export const unrecognizedText = (confidence: number, threshold: number): string => `UNRECOGNIZED (best guess ${percent(confidence)}, below the ${percent(threshold)} threshold)`;
 
 export interface ContinuousSigning {
   channel: PredictChannel;
@@ -21,6 +29,8 @@ export interface ContinuousSigning {
   /** True while a sign is being signed (the server sees raised, moving hands). */
   signing: boolean;
   sequence: string[];
+  /** One entry per gloss of the sequence: the confidence the model reported for it (null when it cannot be matched). */
+  confidences: (number | null)[];
   english: string;
   log: SignLogEntry[];
   error: string | null;
@@ -38,6 +48,7 @@ export function useContinuousSigning(capture: LandmarkCapture, enabled: boolean)
   const [channel, setChannel] = useState<{ runId: number; value: PredictChannel } | null>(null);
   const [stream, setStream] = useState<{ runId: number; value: StreamStatus } | null>(null);
   const [log, setLog] = useState<SignLogEntry[]>([]);
+  const [accepted, setAccepted] = useState<AcceptedSign[]>([]);
   const [error, setError] = useState<{ runId: number; message: string } | null>(null);
   const client = useRef<PredictClient | null>(null);
   const nextId = useRef(1);
@@ -49,8 +60,10 @@ export function useContinuousSigning(capture: LandmarkCapture, enabled: boolean)
         if (value.kind !== "connecting") setChannel({ runId, value });
       },
       onSign: (s: LiveSign) => {
-        const pct = (s.confidence * 100).toFixed(0);
-        setLog((l) => [...l.slice(-(MAX_LOG - 1)), { id: nextId.current++, accepted: s.accepted, text: s.accepted ? `${s.gloss} (${pct}%)` : `Unrecognized sign (best guess ${pct}%)` }]);
+        const gloss = s.gloss || s.label.toUpperCase(); // the same name the server puts in the sequence
+        const text = s.accepted ? `${gloss} (${percent(s.confidence)})` : unrecognizedText(s.confidence, s.threshold);
+        setLog((l) => [...l.slice(-(MAX_LOG - 1)), { id: nextId.current++, accepted: s.accepted, gloss: s.accepted ? gloss : null, confidence: s.confidence, text }]);
+        if (s.accepted) setAccepted((a) => [...a.slice(-99), { gloss, confidence: s.confidence }]);
       },
       onStream: (value) => setStream({ runId, value }),
       onSequence: (u) => setStream((s) => ({ runId, value: { active: false, frames_seen: s?.value.frames_seen ?? 0, sequence: u.sequence, english: u.english } })),
@@ -85,12 +98,17 @@ export function useContinuousSigning(capture: LandmarkCapture, enabled: boolean)
 
   const st = running && stream && stream.runId === runId ? stream.value : null;
   const err = running && error && error.runId === runId ? error.message : null;
-  const undo = useCallback(() => client.current?.undo(), []);
+  const undo = useCallback(() => {
+    client.current?.undo();
+    setAccepted((a) => a.slice(0, -1)); // the server drops the last sign of the sequence; so does the list of confidences
+  }, []);
   const clear = useCallback(() => {
     client.current?.reset();
     setStream(null);
     setLog([]);
+    setAccepted([]);
   }, []);
 
-  return { channel: current, ready, signing: !!st?.active, sequence: st?.sequence ?? [], english: st?.english ?? "", log, error: err, undo, clear };
+  const sequence = st?.sequence ?? [];
+  return { channel: current, ready, signing: !!st?.active, sequence, confidences: alignConfidences(sequence, accepted), english: st?.english ?? "", log, error: err, undo, clear };
 }

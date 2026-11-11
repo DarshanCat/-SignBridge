@@ -8,7 +8,7 @@ export function Footer() {
       </p>
       <p className="mt-2">
         <strong className="text-ink">Sign clips are not signer-reviewed.</strong> The avatar signs are automatic retargets from dataset samples and have not been checked
-        by a Deaf or hearing ISL signer; they can be wrong or unnatural. The avatar&apos;s face (blinking, brows) and head movements are rule-based approximations.
+        by a Deaf or hearing ISL signer; they can be wrong or unnatural. The avatar&apos;s face is neutral with blinking only; the small head movements for questions and negation are rule-based approximations.
       </p>
       <p className="mt-2">
         <strong className="text-ink">Data and licence.</strong> The recognizer and the avatar clips are derived from the INCLUDE dataset: Sridhar et al., &ldquo;INCLUDE: A Large

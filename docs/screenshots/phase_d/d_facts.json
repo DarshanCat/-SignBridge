@@ -1,0 +1,21 @@
+{
+ "signToText": "Resting. Sign now, then lower your hands between signs.\n\nAccepted signs\n\nHAT\n100%\n\nGloss so far: HAT\n\nEnglish: The hat.\n\nHAT (100%)",
+ "overlayOn": "Landmark overlay (hands and pose): on",
+ "overlayOff": "Landmark overlay (hands and pose): off",
+ "playing": {
+  "active": [
+   "I",
+   "I"
+  ],
+  "speed": "1.5x",
+  "progress": "50",
+  "bubbles": [
+   "you: YOU (signed) The hat.",
+   "system: SYSTEM (GLOSS) HAT 100%",
+   "you: YOU (typed) I went to the hospital yesterday",
+   "system: SYSTEM (GLOSS) YESTERDAY I HOSPITAL GO no clip Signed 3 of 4. No clip for: GO."
+  ]
+ },
+ "windowText": "Recognizes one isolated sign from the landmark buffer: the last 60 frames with landmarks. The time this covers depends on how fast your device extracts landmarks (about 9 s at the 6.7 frames per second measured on the development machine).",
+ "errors": []
+}

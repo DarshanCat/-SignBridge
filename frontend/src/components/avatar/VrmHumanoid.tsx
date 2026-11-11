@@ -4,7 +4,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { ACESFilmicToneMapping, Color, NoToneMapping, PointLight, type Material, type Mesh, type ToneMapping, type WebGLRenderer } from "three";
-import { ExpressionSmoother, Blinker, nmmFaceTargets } from "@/lib/avatar/face";
+import { Blinker } from "@/lib/avatar/face";
 import { ONE_EURO_SIGN, PoseSmoother, withRelaxedRest } from "@/lib/avatar/idle";
 import { applyMixamoPose } from "@/lib/avatar/mixamo";
 import type { SequencePlayer } from "@/lib/avatar/player";
@@ -99,7 +99,6 @@ export function VrmModel({ player, onReady, url = VRM_URL, realistic = false }: 
   const smoother = useMemo(() => new PoseSmoother(), []);
   const retargeter = useMemo(() => new SignRetargeter(rig, measureAnatomy(vrm.scene, vrm.humanoid, rig)), [vrm, rig]);
   const blinker = useMemo(() => new Blinker(), []);
-  const face = useMemo(() => new ExpressionSmoother(), []);
 
   useEffect(() => {
     styleToonMaterials(vrm.scene);
@@ -142,13 +141,8 @@ export function VrmModel({ player, onReady, url = VRM_URL, realistic = false }: 
     applyMixamoPose(rig, smooth.pose, smooth.spread);
     const em = vrm.expressionManager;
     if (em) {
-      em.setValue("neutral", 1); // neutral face while signing; only blinking (and, on the anime model, the rule-based markers) change it
+      em.setValue("neutral", 1); // neutral face on every avatar; the only facial movement is blinking
       em.setValue("blink", blinker.step(dt));
-      if (!realistic) {
-        const f = face.step(nmmFaceTargets(player.nmmState()), dt);
-        em.setValue("surprised", f.surprised);
-        em.setValue("sad", f.sad);
-      }
     }
     vrm.update(dt); // copies the normalized pose to the skeleton, then expressions, look-at and spring bones (hair, cloth)
   });

@@ -110,7 +110,7 @@ export default function Home() {
             <ThemeToggle />
           </div>
           <p className="order-last w-full text-sm font-semibold text-ink2 lg:order-none">
-            Academic prototype: Indian Sign Language (ISL) and English with an anime avatar. Not a complete natural-language ISL translator.
+            Academic prototype: Indian Sign Language (ISL) and English with a 3D avatar. Not a complete natural-language ISL translator.
           </p>
         </header>
 

@@ -1,5 +1,9 @@
 # Project status
 
+## Phase D: interface matched to step 9 of the diagram (2026-11-11)
+
+Conversation tab: every message is a "You" bubble plus a "System (Gloss)" bubble with gloss chips, in both directions; the avatar panel has play or pause, replay, speed 0.5x, 0.75x, 1x, 1.5x and a progress bar; the sequence details highlight the sign now playing; a landmark overlay toggle (hands and pose) sits on the camera panels; the Sign to Text side shows each accepted sign with the model's real confidence, the gloss so far, the English sentence and UNRECOGNIZED for a low confidence sign. The surprised and sad face approximations were removed (neutral face and blinking only, on every avatar). The text "last ~2 seconds" was wrong and now describes the 60 frame buffer (about 9 s at the measured 6.7 fps). Tests per panel were added (vitest 221, pytest 430, tsc and eslint clean). Screenshots of both directions in real GPU Chrome with a validation video are in `docs/screenshots/phase_d/`. The VRoid avatar is still to come. The live model, splits and results are unchanged. Report: `docs/INTERFACE_PHASE_D.md`.
+
 ## Phase C: realistic avatar integration (2026-11-11)
 
 The English to Sign stage now shows a realistic avatar (Microsoft Rocketbox Female_Adult_03, MIT licence) by default; the anime avatar stays behind `?avatar=legacy`. The retargeter was made independent of body proportions, with adaptive smoothing, a configurable 0.15 to 0.3 s crossfade, a neutral face with blinking only, and fingerspelling transitions (no FS letter clip exists yet). The model file stays git-ignored. The look does not match the stylized reference the owner sent; the owner decides the next avatar (options in `docs/AVATAR_REALISTIC.md`). The live model, the splits and all evaluation results are unchanged. Full report: `docs/AVATAR_REALISTIC.md`.

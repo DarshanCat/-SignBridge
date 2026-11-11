@@ -11,6 +11,7 @@ const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ["three"],
   output: "standalone",
+  distDir: process.env.NEXT_DIST_DIR || ".next", // a second build folder lets a new build be tried while the running one keeps serving
   agentRules: false,
   async headers() {
     // Large static files that never change between runs are cached for a day (default is max-age=0, a revalidation on every load).

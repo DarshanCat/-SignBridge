@@ -1,18 +1,23 @@
 "use client";
 import { cameraBoxStyle, FramingGuide } from "./CameraFrame";
-import { Camera, CameraOff, Eraser, Pause, Play, RotateCcw, Send, Undo2 } from "lucide-react";
+import { Camera, CameraOff, Eraser, Send, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { apiPost, type AvatarPlan, type TextToGloss } from "@/lib/api";
 import { crossfadeFromSearch, DEFAULT_SIGN_RATE, SequencePlayer } from "@/lib/avatar/player";
 import type { SignClip } from "@/lib/avatar/clip";
 import { textToClips } from "@/lib/avatar/pipeline";
-import { appendMessage, MAX_TYPED_LENGTH, signedMessage, signingSummary, typedMessage, type ChatMessage } from "@/lib/conversation";
+import { activeToken, appendMessage, MAX_TYPED_LENGTH, messageChips, signedMessage, typedMessage, type ChatMessage, type GlossChip } from "@/lib/conversation";
 import { shortcutHelp } from "@/lib/shortcuts";
 import { CaptureHints } from "./CaptureHints";
 import type { LandmarkCapture } from "./useLandmarkCapture";
 import { useContinuousSigning } from "./useContinuousSigning";
 import { AvatarStage, StageBadge, StageCaption } from "./ui/AvatarStage";
 import { SourceSkeleton } from "./ui/SourceSkeleton";
+import { MessageBubbles } from "./conversation/MessageBubbles";
+import { PlaybackControls } from "./conversation/PlaybackControls";
+import { SequenceDetails } from "./conversation/SequenceDetails";
+import { SignToTextDetails } from "./conversation/SignToTextDetails";
+import { OverlayToggle, overlayCanvasClass } from "./conversation/OverlayToggle";
 import type { AvatarKind } from "./avatar/GlbHumanoid";
 import { avatarLabel } from "@/lib/avatar/labels";
 import { useShortcuts } from "./useShortcuts";
@@ -44,11 +49,16 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
   const [typedError, setTypedError] = useState<string | null>(null);
   const [autoSend, setAutoSend] = useState(false);
   const nextId = useRef(1);
-  const [last, setLast] = useState<{ clips: SignClip[]; nmm: string[]; text: string } | null>(null);
+  const [last, setLast] = useState<{ clips: SignClip[]; nmm: string[]; text: string; message: ChatMessage } | null>(null);
+  const [rate, setRate] = useState(DEFAULT_SIGN_RATE);
+  const [showOverlay, setShowOverlay] = useState(true);
   const [avatarKind, setAvatarKind] = useState<AvatarKind | null>(null);
   const logEnd = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => player.dispose(), [player]);
+  useEffect(() => {
+    player.setRate(rate);
+  }, [player, rate]);
   useEffect(() => {
     logEnd.current?.scrollIntoView?.({ block: "nearest" });
   }, [log.length]);
@@ -57,7 +67,7 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
   const canSendSigned = live.sequence.length > 0 && sentence !== "";
 
   function sendSigned() {
-    const m = signedMessage(nextId.current, live.english, live.sequence, Date.now());
+    const m = signedMessage(nextId.current, live.english, live.sequence, Date.now(), live.confidences);
     if (!m) return;
     nextId.current += 1;
     setLog((l) => appendMessage(l, m));
@@ -88,7 +98,7 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
       nextId.current += 1;
       setLog((l) => appendMessage(l, m));
       setText("");
-      setLast({ clips: out.clips, nmm: out.gloss.nmm, text: input });
+      setLast({ clips: out.clips, nmm: out.gloss.nmm, text: input, message: m });
       player.load(out.clips);
       player.setNmm(out.gloss.nmm);
       if (out.clips.length) player.play();
@@ -125,6 +135,8 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
   const reviewNote = " · clip not signer-reviewed";
   const progress = snap.total ? (snap.index + (snap.status === "playing" || snap.status === "paused" ? 0.5 : 0)) / snap.total : 0;
   const lastText = last?.text ? `“${last.text}”` : undefined;
+  const lastChips: GlossChip[] = last ? messageChips(last.message) : [];
+  const activeIndex = last && (snap.status === "playing" || snap.status === "paused") ? activeToken(last.message.plays, snap.index) : -1;
   const captionNode =
     snap.status === "playing" || snap.status === "paused" ? (
       <StageCaption gloss={snap.gloss} sentence={lastText} detail={`${snap.status === "paused" ? "Paused at" : "Signing"} ${snap.index + 1} of ${snap.total}${reviewNote}`} progress={progress} />
@@ -150,17 +162,22 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
           caption={captionNode}
           overlay={showSource ? <SourceSkeleton player={player} /> : undefined}
         />
-        <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Playback">
-          <button className="btn btn-primary" onClick={playPause} disabled={!snap.total && !last}>
-            {snap.status === "playing" ? <Pause size={18} aria-hidden /> : <Play size={18} aria-hidden />} {snap.status === "playing" ? "Pause" : "Play"}
-          </button>
-          <button className="btn" onClick={replayLast} disabled={!last?.clips.length}>
-            <RotateCcw size={18} aria-hidden /> Replay
-          </button>
-          <button className="btn" aria-pressed={showSource} onClick={() => setShowSource((v) => !v)}>
-            {showSource ? "Hide source skeleton" : "Show source skeleton"}
-          </button>
-        </div>
+        <PlaybackControls
+          playing={snap.status === "playing"}
+          index={snap.index}
+          total={snap.total}
+          progress={snap.status === "finished" ? 1 : progress}
+          rate={rate}
+          canPlay={snap.total > 0 || !!last}
+          canReplay={!!last?.clips.length}
+          onPlayPause={playPause}
+          onReplay={replayLast}
+          onRate={setRate}
+        />
+        <button className="btn btn-sm" aria-pressed={showSource} onClick={() => setShowSource((v) => !v)}>
+          {showSource ? "Hide source skeleton" : "Show source skeleton"}
+        </button>
+        <SequenceDetails chips={lastChips} activeIndex={activeIndex} sentence={last?.text} />
         <p className="text-sm font-semibold text-ink2">Keyboard (when not typing): {shortcutHelp(["send", "undo", "clear", "play", "replay"])}.</p>
       </div>
 
@@ -168,17 +185,7 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
         <div className="card">
             <h2 className="card-title">Conversation</h2>
             <div role="log" aria-live="polite" aria-label="Messages" className="mt-3 max-h-80 min-h-40 space-y-2 overflow-y-auto rounded-2xl bg-surface2 p-3">
-              {log.length === 0 && <p className="text-sm text-ink2">No messages yet. Sign to the camera, or type a message below.</p>}
-              {log.map((m) => (
-                <div key={m.id} className={`flex ${m.from === "signer" ? "justify-start" : "justify-end"}`}>
-                  <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.from === "signer" ? "bg-infobg text-infofg" : "bg-goodbg text-goodfg"}`}>
-                    <p className="text-[11px] uppercase tracking-wide text-ink2">{m.from === "signer" ? "Signed" : "Typed, signed by the avatar"}</p>
-                    <p className="mt-0.5 break-words text-base">{m.text}</p>
-                    <p className="mt-1 break-words text-sm text-ink2">Gloss: {m.gloss.join(" ") || "none"}</p>
-                    {m.from === "typist" && <p className={`text-sm ${m.notSigned.length ? "text-warnfg" : "text-ink2"}`}>{signingSummary(m)}</p>}
-                  </div>
-                </div>
-              ))}
+              <MessageBubbles messages={log} active={activeIndex >= 0 && last ? { id: last.message.id, token: activeIndex } : null} />
               <div ref={logEnd} />
             </div>
 
@@ -234,9 +241,12 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
             </div>
             <div className="relative mx-auto mt-3 max-w-3xl overflow-hidden rounded-3xl border border-edge/50 bg-cam text-camfg" style={cameraBoxStyle(capture.resolution)}>
               <video ref={videoRef} playsInline muted className="h-full w-full object-cover" aria-label="Webcam preview" />
-              <canvas ref={canvasRef} width={capture.resolution?.width ?? 640} height={capture.resolution?.height ?? 480} className="pointer-events-none absolute inset-0 h-full w-full" />
+              <canvas ref={canvasRef} width={capture.resolution?.width ?? 640} height={capture.resolution?.height ?? 480} className={overlayCanvasClass(showOverlay)} />
               <FramingGuide capture={capture} />
               {!running && <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-camfg">{state === "starting" ? "Waiting for camera…" : "Camera is off. Video stays in your browser; only landmarks are sent."}</p>}
+            </div>
+            <div className="mt-2">
+              <OverlayToggle on={showOverlay} onChange={setShowOverlay} />
             </div>
             <CaptureHints capture={capture} />
             {cameraError && (
@@ -250,16 +260,7 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
 
             {live.ready && (
               <div className="mt-3 space-y-2" aria-live="polite">
-                <p className={`text-sm ${live.signing ? "text-goodfg" : "text-ink2"}`}>{live.signing ? "Signing…" : "Resting. Sign now, then lower your hands between signs."}</p>
-                <div className="flex flex-wrap gap-2">
-                  {live.sequence.map((g, i) => (
-                    <span key={`${g}-${i}`} className="tag tag-info !px-3 !py-1 !text-sm">
-                      {g}
-                    </span>
-                  ))}
-                  {live.sequence.length === 0 && <span className="text-sm text-ink2">No signs yet.</span>}
-                </div>
-                {sentence && <p className="text-base font-medium">{sentence}</p>}
+                <SignToTextDetails signing={live.signing} chips={live.sequence.map((g, i): GlossChip => ({ gloss: g, confidence: live.confidences[i] ?? null, noClip: false }))} english={sentence} log={live.log} />
                 <div className="flex flex-wrap gap-2">
                   <button className="btn btn-primary" onClick={sendSigned} disabled={!canSendSigned}>
                     <Send size={16} aria-hidden /> Send signed sentence
@@ -275,15 +276,6 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
                   <input type="checkbox" checked={autoSend} onChange={(e) => setAutoSend(e.target.checked)} />
                   Send automatically after {AUTO_SEND_MS / 1000} s of rest
                 </label>
-                {live.log.length > 0 && (
-                  <ul className="text-sm text-ink2" aria-label="Recent signs">
-                    {live.log.map((e) => (
-                      <li key={e.id} className={e.accepted ? "text-ink2" : "text-warnfg"}>
-                        {e.text}
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
             )}
           </div>
