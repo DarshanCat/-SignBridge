@@ -37,6 +37,13 @@ export interface SourceFrame {
  */
 export const SOURCE_ASPECT_Y = 9 / 16;
 
+/**
+ * Length of a signer's arm (shoulder to elbow plus elbow to wrist) in the signer's own shoulder widths, as the corpus shows it: the 95th percentile of the
+ * picture plane length over all 16,280 arm frames of the 262 clips is 1.79 (median 1.59, the arm is often foreshortened), after the aspect correction above.
+ * A body whose arms are shorter or longer than this in its own shoulder widths is scaled by arm length, so that a hand that reached a place on the signer reaches the same place on the avatar.
+ */
+export const SOURCE_ARM_SW = 1.8;
+
 /** MediaPipe image space (x right, y down, z depth, nearer is smaller) to rig axes, with the aspect correction. */
 const toRig = (p: number[]): Vector3 => new Vector3(p[0], -p[1] * SOURCE_ASPECT_Y, -p[2]);
 const lerpV = (a: Vector3, b: Vector3, f: number): Vector3 => a.clone().lerp(b, f);

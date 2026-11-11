@@ -14,6 +14,9 @@ const PUBLIC = join(process.cwd(), "public");
 export const VRM_PATH = join(PUBLIC, "avatar", "signer.vrm");
 export const clipPath = (name: string) => join(PUBLIC, "animations", `${name}.json`);
 export const hasVrm = existsSync(VRM_PATH);
+/** The realistic avatar (Microsoft Rocketbox Female_Adult_03 converted by tools/avatar/convert_rocketbox.py and make_vrm.py); git-ignored like the other avatar files. */
+export const ROCKETBOX_PATH = join(PUBLIC, "avatar", "rocketbox_f03.vrm");
+export const hasRocketbox = existsSync(ROCKETBOX_PATH);
 export const hasClip = (name: string) => existsSync(clipPath(name));
 
 /** Clips used for measurements: a mix of signs at the face, at the chest and in front of the body. */
@@ -26,19 +29,31 @@ export interface LoadedAvatar {
   anatomy: Anatomy;
 }
 
-let cached: Promise<LoadedAvatar> | undefined;
+const cache = new Map<string, Promise<LoadedAvatar>>();
 
 /** Load signer.vrm in node (textures are replaced by empty ones: node cannot decode images, and no test needs them). */
-export function loadAvatar(): Promise<LoadedAvatar> {
-  cached ??= new Promise<LoadedAvatar>((res, rej) => {
+export function loadAvatar(path: string = VRM_PATH): Promise<LoadedAvatar> {
+  if (cache.has(path)) return cache.get(path)!;
+  const loading = new Promise<LoadedAvatar>((res, rej) => {
     const hadSelf = "self" in globalThis;
     if (!hadSelf) (globalThis as { self?: unknown }).self = globalThis;
+    if (!("Image" in globalThis)) {
+      // the glTF loader asks the browser whether it can decode WebP by loading a one pixel image; node has no Image, so say yes
+      (globalThis as { Image?: unknown }).Image = class {
+        height = 1;
+        onload?: () => void;
+        onerror?: () => void;
+        set src(_v: string) {
+          queueMicrotask(() => this.onload?.());
+        }
+      };
+    }
     vi.spyOn(TextureLoader.prototype, "load").mockImplementation(((_u: string, onLoad?: (t: Texture) => void) => {
       const t = new Texture();
       onLoad?.(t);
       return t;
     }) as never);
-    const buf = readFileSync(VRM_PATH);
+    const buf = readFileSync(path);
     const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -55,7 +70,8 @@ export function loadAvatar(): Promise<LoadedAvatar> {
       rej,
     );
   });
-  return cached;
+  cache.set(path, loading);
+  return loading;
 }
 
 export function loadClip(name: string): SignClip {

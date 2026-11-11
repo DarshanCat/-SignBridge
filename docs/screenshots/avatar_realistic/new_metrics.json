@@ -1,0 +1,51 @@
+{
+ "avatar": "new",
+ "label": "Avatar: realistic (Rocketbox)",
+ "pageToAvatarReadyMs": 3599,
+ "avatarFile": [
+  {
+   "file": "rocketbox_f03.vrm",
+   "durationMs": 976,
+   "encodedKB": 4539
+  }
+ ],
+ "signs": {
+  "hello": {
+   "fpsPerSecond": [
+    113,
+    120,
+    120,
+    121,
+    117,
+    119
+   ],
+   "fpsMin": 113,
+   "fpsMedian": 120
+  },
+  "doctor": {
+   "fpsPerSecond": [
+    110,
+    119,
+    118,
+    112,
+    120,
+    115
+   ],
+   "fpsMin": 110,
+   "fpsMedian": 118
+  },
+  "hospital": {
+   "fpsPerSecond": [
+    105,
+    120,
+    121,
+    112,
+    109,
+    121
+   ],
+   "fpsMin": 105,
+   "fpsMedian": 120
+  }
+ },
+ "errors": []
+}

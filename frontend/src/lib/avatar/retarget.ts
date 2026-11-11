@@ -98,6 +98,7 @@ export class SignRetargeter {
   private rest: Record<Side, SideRest>;
   private upperLen: Record<Side, number>;
   private foreLen: Record<Side, number>;
+  private foreBend: Record<Side, Quaternion>;
   readonly options = { mapToBody: true, collide: true, liftDepth: true };
 
   constructor(
@@ -106,6 +107,8 @@ export class SignRetargeter {
   ) {
     applyMixamoPose(rig, {});
     this.rest = { l: this.measureSide("l"), r: this.measureSide("r") };
+    // a model whose forearm is not in line with its upper arm at rest (the A-pose Rocketbox rest has a slightly bent elbow) needs that rest bend undone, so that a bend of 0 means straight
+    this.foreBend = { l: new Quaternion().setFromUnitVectors(DOWN, this.rest.l.foreDir), r: new Quaternion().setFromUnitVectors(DOWN, this.rest.r.foreDir) };
     this.upperLen = { l: anat.armLen.l[0], r: anat.armLen.r[0] };
     this.foreLen = { l: anat.armLen.l[1], r: anat.armLen.r[1] };
   }
@@ -139,12 +142,16 @@ export class SignRetargeter {
     };
   }
 
-  /** Source point (rig axes, shoulder widths from the signer's shoulder midpoint) to avatar world space, anchored at the mouth. */
-  mapPoint(p: Vector3, src: SourceFrame): Vector3 {
+  /**
+   * Source point (rig axes, shoulder widths from the signer's shoulder midpoint) to avatar world space, for the arm of one side: measured from that
+   * shoulder joint and scaled by the avatar's arm length (anat.unit, metres per source shoulder width), then anchored at the mouth.
+   */
+  mapPoint(p: Vector3, src: SourceFrame, side: Side): Vector3 {
     const a = this.anat;
-    const base = a.shoulderMid.clone().add(p.clone().multiplyScalar(a.sw));
+    const toWorld = (q: Vector3): Vector3 => a.shoulder[side].clone().add(q.clone().sub(src.shoulder[side]).multiplyScalar(a.unit));
+    const base = toWorld(p);
     if (!this.options.mapToBody) return base;
-    const mouthBase = a.shoulderMid.clone().add(src.mouth.clone().multiplyScalar(a.sw));
+    const mouthBase = toWorld(src.mouth);
     const offset = a.mouth.clone().sub(mouthBase);
     // the correction grows from nothing at the shoulders to the full offset at the mouth and stays above it
     const m = Math.max(src.mouth.y, 0.2);
@@ -159,7 +166,7 @@ export class SignRetargeter {
    */
   private liftArm(src: SourceFrame, s: Side): { elbow: Vector3; wrist: Vector3 } {
     if (!this.options.liftDepth) return { elbow: src.elbow[s], wrist: src.wrist[s] };
-    const unit = this.anat.sw;
+    const unit = this.anat.unit;
     const limb = (from: Vector3, to: Vector3, len: number): Vector3 => {
       const v = to.clone().sub(from);
       const rho = Math.hypot(v.x, v.y);
@@ -208,7 +215,7 @@ export class SignRetargeter {
       const L2 = this.foreLen[s];
       const hand = src.hand[s];
       const lifted = this.liftArm(src, s);
-      let wTarget = this.collide(this.mapPoint(lifted.wrist, src));
+      let wTarget = this.collide(this.mapPoint(lifted.wrist, src, s));
       let reach = wTarget.clone().sub(sh);
       const maxReach = (L1 + L2) * LIMITS.reach;
       const minReach = Math.abs(L1 - L2) + 0.02 * this.anat.sw;
@@ -219,7 +226,7 @@ export class SignRetargeter {
       const u = reach.clone().divideScalar(d);
 
       // elbow: on the circle of two-bone solutions, toward where the source elbow is
-      const elbowSrc = this.mapPoint(lifted.elbow, src).sub(sh);
+      const elbowSrc = this.mapPoint(lifted.elbow, src, s).sub(sh);
       let pole = elbowSrc.clone().sub(u.clone().multiplyScalar(elbowSrc.dot(u)));
       if (pole.length() < 1e-4) {
         const raw = new Vector3(0, -0.3, -1); // an elbow hangs back and down when nothing says otherwise
@@ -242,7 +249,7 @@ export class SignRetargeter {
         // rest: bending the forearm forward (+z) about -x, so the plane normal cross(down, forward) is -x
         wUpper = frameRotation(DOWN, new Vector3(-1, 0, 0), dUpper, hinge);
       }
-      const wFore = wUpper.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -flex));
+      const wFore = wUpper.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -flex)).multiply(this.foreBend[s].clone().invert());
       pose[`upperArm_${s}`] = toEuler(wUpper);
       pose[`foreArm_${s}`] = toEuler(wUpper.clone().invert().multiply(wFore));
       res.arm[s] = true;

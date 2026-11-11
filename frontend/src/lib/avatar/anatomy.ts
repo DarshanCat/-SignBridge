@@ -1,5 +1,6 @@
 import { Vector3, type BufferAttribute, type Mesh, type Object3D } from "three";
 import { applyMixamoPose, type MixamoRig } from "./mixamo";
+import { SOURCE_ARM_SW } from "./sourceLandmarks";
 import type { Side } from "./sourceLandmarks";
 import type { HumanoidLike } from "./vrmRig";
 
@@ -14,6 +15,8 @@ export interface Anatomy {
   sw: number;
   /** Upper arm and forearm length. */
   armLen: Record<Side, [number, number]>;
+  /** Metres per source shoulder width: the avatar's shoulder width, or less when its arms are shorter than a signer's (arm length divided by SOURCE_ARM_SW). */
+  unit: number;
   mouth: Vector3;
   eyes: Vector3;
   head: { center: Vector3; radius: number };
@@ -44,7 +47,7 @@ function mouthFromMorph(root: Object3D): Vector3 | null {
     const dict = mesh.morphTargetDictionary;
     const attrs = mesh.geometry?.morphAttributes?.position as BufferAttribute[] | undefined;
     if (!mesh.isMesh || !dict || !attrs || found) return;
-    const key = Object.keys(dict).find((k) => /(^|[_.])MTH[_.]?A$/i.test(k) || /Mth_A$/i.test(k));
+    const key = Object.keys(dict).find((k) => /(^|[_.])MTH[_.]?A$/i.test(k) || /Mth_A$/i.test(k) || /^AA_VI_10_aa$/.test(k) || /^AK_25_JawOpen$/.test(k)); // the anime model's mouth-open shape, or the Rocketbox aa viseme or ARKit jaw open
     if (key === undefined) return;
     const morph = attrs[dict[key]];
     const base = mesh.geometry.attributes.position as BufferAttribute;
@@ -115,5 +118,9 @@ export function measureAnatomy(root: Object3D, humanoid: HumanoidLike, rig: Mixa
   const zMax = zs.length ? zs[Math.floor(zs.length * 0.95)] : shoulderMid.z + 0.2 * sw;
   const hips = pos(humanoid, "hips");
   const torso = { center: new Vector3(0, (hips.y + shoulderMid.y) / 2, (zMin + zMax) / 2), ax: 0.62 * sw, az: Math.max(0.5 * (zMax - zMin), 0.25 * sw), yMin: hips.y, yMax: shoulderMid.y + 0.15 * sw };
-  return { shoulder, shoulderMid, sw, armLen, mouth, eyes, head, torso, mouthFrom: m ? "morph" : "estimate" };
+  // signs are scaled by the shoulder width, except for a body whose arms are shorter than a signer's (in its own shoulder widths): there the arm length scales them, so that a hand
+  // can still reach where the signer's hand reached (a body with longer arms keeps the shoulder width scale: its elbow just bends more)
+  const arm = (armLen.l[0] + armLen.l[1] + armLen.r[0] + armLen.r[1]) / 2;
+  const unit = sw * Math.min(1, arm / (SOURCE_ARM_SW * sw));
+  return { shoulder, shoulderMid, sw, armLen, unit, mouth, eyes, head, torso, mouthFrom: m ? "morph" : "estimate" };
 }

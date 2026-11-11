@@ -6,6 +6,7 @@ import type { Camera, Vector3 } from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useReducedMotion } from "./useReducedMotion";
 import type { SequencePlayer } from "@/lib/avatar/player";
+import { isVrmKind } from "@/lib/avatar/labels";
 import { SignerAvatar, type AvatarKind } from "./GlbHumanoid";
 import { Humanoid } from "./Humanoid";
 
@@ -41,6 +42,9 @@ export const FRAMING = {
   vrm: { position: [0, 1.32, 1.72], target: [0, 1.18, 0] },
   /** While a sign plays: closer, on the face, the hands and the upper body. */
   vrmSigning: { position: [0, 1.3, 1.62], target: [0, 1.22, 0] },
+  /** The realistic avatar is taller through the head and shoulders, so the camera sits about 0.12 m higher. */
+  rocketbox: { position: [0, 1.4, 1.95], target: [0, 1.22, 0] },
+  rocketboxSigning: { position: [0, 1.36, 1.85], target: [0, 1.2, 0] },
   other: { position: [0, 1.3, 2.45], target: [0, 1.25, 0] },
 } as const;
 
@@ -58,7 +62,7 @@ function Framing({ kind, player }: { kind: AvatarKind | null; player: SequencePl
   const calm = useReducedMotion();
   const touched = useRef(false); // once the visitor orbits or zooms, the camera is theirs
   useEffect(() => {
-    setFraming(camera, controls, kind === "vrm" ? FRAMING.vrm : FRAMING.other);
+    setFraming(camera, controls, kind === "rocketbox" ? FRAMING.rocketbox : kind === "vrm" ? FRAMING.vrm : FRAMING.other);
   }, [kind, camera, controls]);
   useEffect(() => {
     if (!controls) return;
@@ -70,8 +74,9 @@ function Framing({ kind, player }: { kind: AvatarKind | null; player: SequencePl
   }, [controls]);
   // while a sign plays the camera eases in on the hands and the upper body, and eases back out afterwards
   useFrame((_, dt) => {
-    if (kind !== "vrm" || !controls || touched.current) return;
-    const goal = player.current() ? FRAMING.vrmSigning : FRAMING.vrm;
+    if (!isVrmKind(kind) || !controls || touched.current) return;
+    const rb = kind === "rocketbox";
+    const goal = player.current() ? (rb ? FRAMING.rocketboxSigning : FRAMING.vrmSigning) : rb ? FRAMING.rocketbox : FRAMING.vrm;
     const k = calm ? 1 : 1 - Math.exp(-dt / 0.35);
     easeFraming(camera, controls, goal, k);
   });
@@ -113,6 +118,34 @@ function AnimeLights() {
       <directionalLight position={[2.4, 1.4, 2.2]} intensity={0.4} color="#ffc9dc" />
       <directionalLight position={[1.2, 2.4, -2.4]} intensity={0.9} color="#b8d6ff" />
       <directionalLight position={[-2.2, 1.6, -1.4]} intensity={0.3} color="#ffd6e8" />
+    </>
+  );
+}
+
+/** Lights for the realistic PBR avatar: soft warm key, a strong front fill so the hands in front of the body are never in shadow, and a rim from behind. */
+function RealisticLights() {
+  return (
+    <>
+      <ambientLight intensity={0.55} color="#fff6ee" />
+      <hemisphereLight args={["#fff3ea", "#b79c8f", 0.9]} />
+      <directionalLight
+        position={[-1.6, 2.8, 2.8]}
+        intensity={1.5}
+        color="#fff1e0"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-radius={5}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
+        shadow-camera-left={-1.6}
+        shadow-camera-right={1.6}
+        shadow-camera-top={2.4}
+        shadow-camera-bottom={-0.4}
+        shadow-camera-near={0.5}
+        shadow-camera-far={9}
+      />
+      <directionalLight position={[1.8, 1.6, 3.2]} intensity={1.1} color="#ffe9dc" />
+      <directionalLight position={[0.6, 2.6, -2.6]} intensity={0.9} color="#cfe4ff" />
     </>
   );
 }
@@ -159,7 +192,7 @@ export default function AvatarViewer({ player, onKind }: { player: SequencePlaye
   return (
     <SceneBoundary>
       <Canvas shadows dpr={[1, 1.75]} gl={{ alpha: true, antialias: true }} camera={{ position: [0, 1.3, 2.45], fov: 34 }} role="img" aria-label="3D signing avatar" style={{ background: "transparent" }}>
-        {kind === "vrm" ? <AnimeLights /> : <StudioLights />}
+        {kind === "vrm" ? <AnimeLights /> : kind === "rocketbox" ? <RealisticLights /> : <StudioLights />}
         <Framing kind={kind} player={player} />
         <Suspense fallback={<Humanoid player={player} />}>
           <SignerAvatar player={player} onKind={handleKind} />

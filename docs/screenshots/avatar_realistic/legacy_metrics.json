@@ -1,0 +1,51 @@
+{
+ "avatar": "legacy",
+ "label": "Avatar: anime (VRM)",
+ "pageToAvatarReadyMs": 6817,
+ "avatarFile": [
+  {
+   "file": "signer.vrm",
+   "durationMs": 249,
+   "encodedKB": 10523
+  }
+ ],
+ "signs": {
+  "hello": {
+   "fpsPerSecond": [
+    104,
+    112,
+    108,
+    120,
+    105,
+    97
+   ],
+   "fpsMin": 97,
+   "fpsMedian": 108
+  },
+  "doctor": {
+   "fpsPerSecond": [
+    96,
+    112,
+    112,
+    105,
+    116,
+    107
+   ],
+   "fpsMin": 96,
+   "fpsMedian": 112
+  },
+  "hospital": {
+   "fpsPerSecond": [
+    101,
+    108,
+    115,
+    100,
+    104,
+    115
+   ],
+   "fpsMin": 100,
+   "fpsMedian": 108
+  }
+ },
+ "errors": []
+}

@@ -2,12 +2,13 @@
 import { Pause, Play, RotateCcw, SkipBack, Square } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { apiGet, apiPost, type AvatarPlan, type SignRegistry, type TextToGloss } from "@/lib/api";
-import { DEFAULT_SIGN_RATE, SequencePlayer } from "@/lib/avatar/player";
+import { crossfadeFromSearch, DEFAULT_SIGN_RATE, SequencePlayer } from "@/lib/avatar/player";
 import { loadPlaylist } from "@/lib/avatar/loader";
 import { describeTokens, glossesToPlan, playOrder, type TokenView } from "@/lib/avatar/sentence";
 import { RIG_TEST_CLIP } from "@/lib/avatar/rigTest";
 import { shortcutHelp } from "@/lib/shortcuts";
 import type { AvatarKind } from "./avatar/GlbHumanoid";
+import { avatarLabel, avatarNote, nmmNote } from "@/lib/avatar/labels";
 import { AvatarStage, StageBadge, StageCaption } from "./ui/AvatarStage";
 import { SourceSkeleton } from "./ui/SourceSkeleton";
 import { SpeedControl } from "./ui/SpeedControl";
@@ -58,6 +59,12 @@ export function EnglishToSignPanel({ backendUp }: { backendUp: boolean }) {
     player.setRate(rate);
   }, [player, rate]);
 
+  // ?crossfade=0.2 in the address chooses the blend time between signs (0.15 to 0.3 s)
+  useEffect(() => {
+    const cf = crossfadeFromSearch(window.location.search);
+    if (cf !== null) player.setCrossfade(cf);
+  }, [player]);
+
   async function translate() {
     setBusy(true);
     setError(null);
@@ -107,7 +114,7 @@ export function EnglishToSignPanel({ backendUp }: { backendUp: boolean }) {
   const verifiedNow = statusOf(snap.gloss ?? "") === "verified";
   const reviewNote = verifiedNow ? "" : " · clip not signer-reviewed";
   const progress = snap.total ? (snap.index + (snap.status === "playing" || snap.status === "paused" ? 0.5 : 0)) / snap.total : 0;
-  const avatarLabel = kind === "vrm" ? "Avatar: anime (VRM)" : kind === "glb" ? "Avatar: Mixamo model" : kind === "procedural" ? "Avatar: built-in figure" : "Avatar: loading";
+  const label = avatarLabel(kind);
 
   const captionNode =
     snap.status === "playing" || snap.status === "paused" ? (
@@ -133,7 +140,7 @@ export function EnglishToSignPanel({ backendUp }: { backendUp: boolean }) {
           onKind={setKind}
           badges={
             <>
-              <StageBadge>{avatarLabel}</StageBadge>
+              <StageBadge>{label}</StageBadge>
               <StageBadge tone="warn">Clip not signer-reviewed</StageBadge>
             </>
           }
@@ -163,13 +170,7 @@ export function EnglishToSignPanel({ backendUp }: { backendUp: boolean }) {
         <p className="text-sm font-semibold text-ink2">Keyboard (when not typing): {shortcutHelp(["play", "replay"])}.</p>
         <p className="text-sm font-semibold text-ink2">
           Avatar model:{" "}
-          {kind === "vrm"
-            ? "anime model (VRM) from /avatar/signer.vrm; the face, blinking and head markers are rule-based approximations, not signer reviewed"
-            : kind === "glb"
-              ? "Mixamo model from /avatar/signer.glb (terms not yet confirmed)"
-              : kind === "procedural"
-                ? "built in procedural humanoid (no signer.vrm or signer.glb found or usable)"
-                : "loading the 3D model…"}
+          {avatarNote(kind)}
           .
         </p>
         <button onClick={runRigTest} className="text-sm font-bold text-ink2 underline underline-offset-4 hover:text-ink">
@@ -241,9 +242,7 @@ export function EnglishToSignPanel({ backendUp }: { backendUp: boolean }) {
               {result.gloss.nmm.length > 0 && (
                 <p className="font-semibold text-ink2">
                   Non-manual markers: {result.gloss.nmm.join(", ")}.{" "}
-                  {kind === "vrm"
-                    ? "Shown as a small rule-based head movement and a mild facial expression (approximations, not signer-validated)."
-                    : "Shown only as a small rule-based head movement (an approximation; no face is animated)."}
+                  {nmmNote(kind)}
                 </p>
               )}
               {result.views.some((v) => v.status === "no_clip") && (

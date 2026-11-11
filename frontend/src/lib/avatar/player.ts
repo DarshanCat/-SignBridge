@@ -3,8 +3,18 @@ import { withNmm } from "./nmm";
 import { sampleClip, type Euler3, type Pose, type SignClip } from "./clip";
 import { HOLD_S, peakTime } from "./peak";
 
-/** Seconds over which the avatar blends from the end of one sign into the start of the next. */
+/** Seconds over which the avatar blends from the end of one sign into the start of the next (the default; the range a viewer or a caller may choose is below). */
 export const TRANSITION_S = 0.25;
+export const CROSSFADE_RANGE_S = [0.15, 0.3] as const;
+/** Between two fingerspelled letters (FS-<letter> clips) the blend is shorter, so a word is spelled quickly. */
+export const FS_TRANSITION_S = 0.1;
+export const isFingerspellClip = (c: SignClip): boolean => /^FS-/i.test(c.gloss);
+
+/** ?crossfade=0.2 in the address chooses the blend time in seconds (clamped to the range), or null when it is not given. */
+export function crossfadeFromSearch(search: string): number | null {
+  const v = Number(new URLSearchParams(search).get("crossfade"));
+  return Number.isFinite(v) && v > 0 ? Math.min(CROSSFADE_RANGE_S[1], Math.max(CROSSFADE_RANGE_S[0], v)) : null;
+}
 
 /** Signs play slower than the source by default: clear handshapes matter more than speed. The speed control stays. */
 export const DEFAULT_SIGN_RATE = 0.75;
@@ -40,6 +50,8 @@ export class SequencePlayer {
   private listeners = new Set<() => void>();
   private snap: PlayerSnapshot = { status: "idle", index: 0, total: 0, gloss: null };
   private rate = 1;
+  private crossfade = TRANSITION_S;
+  private blendLen = TRANSITION_S; // length of the blend that is running now (shorter between two fingerspelled letters)
   private sampler: (clip: SignClip, t: number) => Pose = sampleClip;
   private holdLeft = 0; // clip time still to be held at the peak of the current sign
   private holdDone = false; // the hold of the current sign has happened
@@ -48,6 +60,15 @@ export class SequencePlayer {
 
   setRate(rate: number): void {
     this.rate = rate;
+  }
+
+  /** Blend time between consecutive signs in seconds, kept within CROSSFADE_RANGE_S. */
+  setCrossfade(seconds: number): void {
+    this.crossfade = Math.min(CROSSFADE_RANGE_S[1], Math.max(CROSSFADE_RANGE_S[0], seconds));
+  }
+
+  getCrossfade(): number {
+    return this.crossfade;
   }
 
   /** Replace how a clip is turned into a pose (the avatar plugs in its retargeter here); null restores the clip's own tracks. */
@@ -170,7 +191,7 @@ export class SequencePlayer {
     this.elapsed += adv;
     if (this.fromPose) {
       this.blend += adv;
-      if (this.blend >= TRANSITION_S) this.fromPose = null;
+      if (this.blend >= this.blendLen) this.fromPose = null;
     }
     if (this.holdLeft > 0) {
       const used = Math.min(adv, this.holdLeft);
@@ -202,6 +223,7 @@ export class SequencePlayer {
       const prev = this.playlist[this.index];
       this.index++;
       this.fromPose = this.sampler(prev, prev.duration);
+      this.blendLen = isFingerspellClip(prev) && isFingerspellClip(this.playlist[this.index]) ? FS_TRANSITION_S : this.crossfade;
       this.blend = this.time;
       this.emit();
     }
@@ -211,7 +233,7 @@ export class SequencePlayer {
   pose(): Pose {
     if (this.status === "idle" || this.status === "finished" || !this.playlist.length) return {};
     const current = this.sampler(this.playlist[this.index], this.time);
-    const pose = this.fromPose ? blendPoses(this.fromPose, current, smoothstep(this.blend / TRANSITION_S)) : current;
+    const pose = this.fromPose ? blendPoses(this.fromPose, current, smoothstep(this.blend / this.blendLen)) : current;
     if (!this.nmm.length) return pose;
     return withNmm(pose, this.nmm, this.elapsed, this.totalSeconds());
   }

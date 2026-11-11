@@ -1,5 +1,9 @@
 # Project status
 
+## Phase C: realistic avatar integration (2026-11-11)
+
+The English to Sign stage now shows a realistic avatar (Microsoft Rocketbox Female_Adult_03, MIT licence) by default; the anime avatar stays behind `?avatar=legacy`. The retargeter was made independent of body proportions, with adaptive smoothing, a configurable 0.15 to 0.3 s crossfade, a neutral face with blinking only, and fingerspelling transitions (no FS letter clip exists yet). The model file stays git-ignored. The look does not match the stylized reference the owner sent; the owner decides the next avatar (options in `docs/AVATAR_REALISTIC.md`). The live model, the splits and all evaluation results are unchanged. Full report: `docs/AVATAR_REALISTIC.md`.
+
 ## Frame rate augmentation with 8 seeds per arm (2026-11-07)
 
 Seeds 3 to 7 trained for both the baseline CNN and the `--fps-augment 6 12.5` CNN (same settings, `--no-test`; validation only, test split not read, disclosure list unchanged). With all 8 seeds the validation macro-F1 means are, baseline then augmented: 12.5 fps 0.9127 then 0.9161, 8 fps 0.8883 then 0.9020, 6.7 fps 0.8856 then 0.8955. The difference at 6.7 fps is +1.0 point (Welch 95 percent interval -0.7 to +2.7, paired -1.4 to +3.4), higher in 4 of 8 seeds: no clear effect. The earlier 3 seed impression (+1.4) was not confirmed. The augmented arm varies more between seeds (SD 0.018 against 0.013 at 6.7 fps; seed 5 stopped early at 0.863). Not adopted; no test evaluation. See `docs/evaluation/FPS_AUGMENT_8SEEDS.md`.

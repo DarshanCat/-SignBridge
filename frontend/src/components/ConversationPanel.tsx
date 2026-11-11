@@ -3,7 +3,7 @@ import { cameraBoxStyle, FramingGuide } from "./CameraFrame";
 import { Camera, CameraOff, Eraser, Pause, Play, RotateCcw, Send, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { apiPost, type AvatarPlan, type TextToGloss } from "@/lib/api";
-import { DEFAULT_SIGN_RATE, SequencePlayer } from "@/lib/avatar/player";
+import { crossfadeFromSearch, DEFAULT_SIGN_RATE, SequencePlayer } from "@/lib/avatar/player";
 import type { SignClip } from "@/lib/avatar/clip";
 import { textToClips } from "@/lib/avatar/pipeline";
 import { appendMessage, MAX_TYPED_LENGTH, signedMessage, signingSummary, typedMessage, type ChatMessage } from "@/lib/conversation";
@@ -14,6 +14,7 @@ import { useContinuousSigning } from "./useContinuousSigning";
 import { AvatarStage, StageBadge, StageCaption } from "./ui/AvatarStage";
 import { SourceSkeleton } from "./ui/SourceSkeleton";
 import type { AvatarKind } from "./avatar/GlbHumanoid";
+import { avatarLabel } from "@/lib/avatar/labels";
 import { useShortcuts } from "./useShortcuts";
 
 const AUTO_SEND_MS = 3000;
@@ -30,6 +31,8 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
   const [player] = useState(() => {
     const p = new SequencePlayer();
     p.setRate(DEFAULT_SIGN_RATE);
+    const cf = typeof window === "undefined" ? null : crossfadeFromSearch(window.location.search); // ?crossfade=0.2: blend time between signs
+    if (cf !== null) p.setCrossfade(cf);
     return p;
   });
   const [showSource, setShowSource] = useState(false);
@@ -140,7 +143,7 @@ export function ConversationPanel({ capture, backendUp }: { capture: LandmarkCap
           onKind={setAvatarKind}
           badges={
             <>
-              <StageBadge>{avatarKind === "vrm" ? "Avatar: anime (VRM)" : avatarKind === "glb" ? "Avatar: Mixamo model" : avatarKind === "procedural" ? "Avatar: built-in figure" : "Avatar: loading"}</StageBadge>
+              <StageBadge>{avatarLabel(avatarKind)}</StageBadge>
               <StageBadge tone="warn">Clip not signer-reviewed</StageBadge>
             </>
           }

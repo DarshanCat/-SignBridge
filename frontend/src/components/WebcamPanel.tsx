@@ -8,6 +8,7 @@ import { PredictionPanel, type Heard } from "./PredictionPanel";
 import { AvatarStage, StageBadge, StageCaption } from "./ui/AvatarStage";
 import { SequencePlayer } from "@/lib/avatar/player";
 import type { AvatarKind } from "./avatar/GlbHumanoid";
+import { avatarLabel } from "@/lib/avatar/labels";
 import type { LandmarkCapture } from "./useLandmarkCapture";
 
 type Check =
@@ -52,7 +53,7 @@ export function WebcamPanel({
     }
   }
 
-  const avatarLabel = kind === "vrm" ? "Avatar: anime (VRM)" : kind === "glb" ? "Avatar: Mixamo model" : kind === "procedural" ? "Avatar: built-in figure" : "Avatar: loading";
+  const label = avatarLabel(kind);
   const caption = !running ? (
     <StageCaption detail="Start the camera and sign. What the recognizer understands appears here; it can be wrong." />
   ) : heard.sequence.length === 0 ? (
@@ -144,7 +145,7 @@ export function WebcamPanel({
         onKind={setKind}
         badges={
           <>
-            <StageBadge>{avatarLabel}</StageBadge>
+            <StageBadge>{label}</StageBadge>
             <StageBadge tone="warn">Recognition can be wrong</StageBadge>
           </>
         }

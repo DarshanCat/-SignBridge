@@ -55,9 +55,12 @@ const angleDeg = (a: Vector3, b: Vector3): number => (Math.acos(Math.min(1, Math
 /** Compare the avatar's current pose with one source frame, for both sides (a hand that the source does not have is skipped). */
 export function measureFrame(anat: Anatomy, h: HumanoidLike, src: SourceFrame): Array<{ side: Side; m: Measurement }> {
   const out: Array<{ side: Side; m: Measurement }> = [];
-  const av = (p: Vector3): Vector3 => p.clone().sub(anat.shoulderMid).multiplyScalar(1 / anat.sw);
-  const mouthAv = av(anat.mouth);
+  // positions are compared as vectors from the shoulder joint of the arm in question, in source shoulder widths (the avatar's arm length is what scales them)
+  let from = anat.shoulder.l;
+  const av = (p: Vector3): Vector3 => p.clone().sub(from).multiplyScalar(1 / anat.unit);
   for (const side of SIDES) {
+    from = anat.shoulder[side];
+    const mouthAv = av(anat.mouth);
     const sn = SIDE_NAME[side];
     const hand = src.hand[side];
     if (!hand) continue;
@@ -66,10 +69,12 @@ export function measureFrame(anat: Anatomy, h: HumanoidLike, src: SourceFrame): 
     const shoulderA = bone(h, `${sn}UpperArm`);
     const elbowA = bone(h, `${sn}LowerArm`);
     const wristA = bone(h, `${sn}Hand`);
-    m.position.elbow = av(elbowA).distanceTo(src.elbow[side]);
-    m.position.wrist = av(wristA).distanceTo(hand[0]);
-    m.position2d.elbow = flat(av(elbowA)).distanceTo(flat(src.elbow[side]));
-    m.position2d.wrist = flat(av(wristA)).distanceTo(flat(hand[0]));
+    const sh = src.shoulder[side];
+    const sr = (q: Vector3): Vector3 => q.clone().sub(sh);
+    m.position.elbow = av(elbowA).distanceTo(sr(src.elbow[side]));
+    m.position.wrist = av(wristA).distanceTo(sr(hand[0]));
+    m.position2d.elbow = flat(av(elbowA)).distanceTo(flat(sr(src.elbow[side])));
+    m.position2d.wrist = flat(av(wristA)).distanceTo(flat(sr(hand[0])));
     m.direction.upperArm = angleDeg(elbowA.clone().sub(shoulderA), src.elbow[side].clone().sub(src.shoulder[side]));
     m.direction.foreArm = angleDeg(wristA.clone().sub(elbowA), hand[0].clone().sub(src.elbow[side]));
     const middleA = avatarFinger(h, side, "middle")[0];
@@ -79,8 +84,8 @@ export function measureFrame(anat: Anatomy, h: HumanoidLike, src: SourceFrame): 
       const s = FINGER_POINTS[f].map((i) => hand[i]);
       const labels = JOINT_LABELS[f];
       for (let k = 0; k < 4; k++) {
-        m.position[`${f}.${labels[k]}`] = av(a[k]).distanceTo(s[k]);
-        m.position2d[`${f}.${labels[k]}`] = flat(av(a[k])).distanceTo(flat(s[k]));
+        m.position[`${f}.${labels[k]}`] = av(a[k]).distanceTo(sr(s[k]));
+        m.position2d[`${f}.${labels[k]}`] = flat(av(a[k])).distanceTo(flat(sr(s[k])));
       }
       for (let k = 0; k < 2; k++) m.direction[`${f}.${labels[k]}-${labels[k + 1]}`] = angleDeg(a[k + 1].clone().sub(a[k]), s[k + 1].clone().sub(s[k]));
     }

@@ -9,10 +9,11 @@ import { applyMixamoPose, buildMixamoRig } from "@/lib/avatar/mixamo";
 import type { SequencePlayer } from "@/lib/avatar/player";
 import { useReducedMotion } from "./useReducedMotion";
 import { Humanoid } from "./Humanoid";
-import { VrmModel } from "./VrmHumanoid";
+import { ROCKETBOX_URL, VrmModel } from "./VrmHumanoid";
 
 export const AVATAR_URL = "/avatar/signer.glb";
-export type AvatarKind = "vrm" | "glb" | "procedural";
+import type { AvatarKind } from "@/lib/avatar/labels";
+export type { AvatarKind };
 
 /** Mixamo rigged avatar driven by SignBridge clips. Throws (caught by GlbBoundary) if the file or its skeleton is unusable. */
 function GlbModel({ player, onKind }: { player: SequencePlayer; onKind?: (k: AvatarKind) => void }) {
@@ -84,8 +85,8 @@ class ModelBoundary extends Component<{ fallback: ReactNode; children: ReactNode
 }
 
 /**
- * The anime avatar if /avatar/signer.vrm loads and has the humanoid bones, otherwise the Mixamo avatar if /avatar/signer.glb loads, otherwise
- * the procedural humanoid.
+ * The realistic avatar (/avatar/rocketbox_f03.vrm) if it loads and has the humanoid bones, otherwise the anime avatar (/avatar/signer.vrm), otherwise
+ * the Mixamo avatar (/avatar/signer.glb), otherwise the procedural humanoid. ?avatar=legacy starts the chain at the anime avatar.
  */
 export function SignerAvatar({ player, onKind }: { player: SequencePlayer; onKind?: (k: AvatarKind) => void }) {
   const mixamoOrProcedural = (
@@ -95,10 +96,19 @@ export function SignerAvatar({ player, onKind }: { player: SequencePlayer; onKin
       </Suspense>
     </GlbBoundary>
   );
-  return (
+  const anime = (
     <ModelBoundary fallback={mixamoOrProcedural}>
       <Suspense fallback={null}>
         <VrmModel player={player} onReady={() => onKind?.("vrm")} />
+      </Suspense>
+    </ModelBoundary>
+  );
+  // ?avatar=legacy plays the anime avatar (and its fallbacks) for comparison with the realistic one
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("avatar") === "legacy") return anime;
+  return (
+    <ModelBoundary fallback={anime}>
+      <Suspense fallback={null}>
+        <VrmModel player={player} url={ROCKETBOX_URL} realistic onReady={() => onKind?.("rocketbox")} />
       </Suspense>
     </ModelBoundary>
   );

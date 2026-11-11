@@ -80,7 +80,7 @@ export function withRelaxedRest(pose: Pose, t: number, calm = false): { pose: Po
 }
 
 const tmpE = new Euler();
-const toQuat = (e: Euler3) => new Quaternion().setFromEuler(tmpE.set(e[0], e[1], e[2], "XYZ"));
+export const toQuat = (e: Euler3) => new Quaternion().setFromEuler(tmpE.set(e[0], e[1], e[2], "XYZ"));
 const toEuler = (q: Quaternion): Euler3 => {
   tmpE.setFromQuaternion(q, "XYZ");
   return [tmpE.x, tmpE.y, tmpE.z];
@@ -92,38 +92,78 @@ export function slerpEuler(a: Euler3, b: Euler3, f: number): Euler3 {
 }
 
 /**
+ * One Euro filter settings (Casiez et al. 2012) as an adaptive first order smoother: the cutoff frequency is minCutoff plus beta times the filtered speed of the
+ * target, so a still hand is smoothed hard (landmark jitter disappears) and a fast one hardly at all (the stroke is not delayed). Speeds are angles in radians per second.
+ */
+export interface OneEuro {
+  minCutoff: number;
+  beta: number;
+  dCutoff: number;
+}
+
+/**
+ * Used inside a sign on the realistic avatar. Chosen on the 10 measurement clips at 60 Hz (smoothingEval.test.ts): jitter 51 percent below the raw retargeted motion, median delay 0.6 of a 60 Hz frame
+ * (10 ms), 97.6 percent of the largest stroke kept. The fixed 0.025 s filter it replaces is on the same trade-off curve (61 percent less jitter, 1 frame of delay, 97.2 percent of the stroke): no setting beats it on both counts.
+ */
+export const ONE_EURO_SIGN: OneEuro = { minCutoff: 6, beta: 0.3, dCutoff: 0.5 };
+
+const alphaFor = (dt: number, cutoffHz: number): number => (dt <= 0 ? 1 : 1 - Math.exp(-dt * 2 * Math.PI * cutoffHz));
+
+/**
  * Frame-rate independent smoothing of the rendered pose toward the target pose. Bones are slerped as quaternions; finger joints
  * (names with a dot) only curl about x, so they are smoothed as plain numbers.
  */
 export class PoseSmoother {
   private q = new Map<string, Quaternion>();
   private f = new Map<string, Euler3>();
+  private prevTargetQ = new Map<string, Quaternion>();
+  private prevTargetF = new Map<string, Euler3>();
+  private speed = new Map<string, number>(); // filtered speed of the target per bone (One Euro)
   private spread: Spread = {};
 
   /** tau: time constant in seconds (the pose covers 63 percent of the remaining distance in tau). */
   constructor(private tau = 0.07) {}
 
-  /** The time constant can be given per step: short inside a sign (it keeps the handshape crisp), longer between signs. */
-
   reset(): void {
     this.q.clear();
     this.f.clear();
+    this.prevTargetQ.clear();
+    this.prevTargetF.clear();
+    this.speed.clear();
     this.spread = {};
   }
 
-  step(target: Pose, spread: Spread, dt: number, tau: number = this.tau): { pose: Pose; spread: Spread } {
+  /** The smoothing factor of one bone for this step: fixed (time constant tau) or adaptive (One Euro, from the speed of its target). */
+  private alpha(bone: string, speedNow: number, dt: number, tau: number, oneEuro?: OneEuro): number {
+    if (!oneEuro) return dt <= 0 ? 1 : 1 - Math.exp(-dt / tau);
+    const d = this.speed.get(bone);
+    const filtered = d === undefined ? speedNow : d + (speedNow - d) * alphaFor(dt, oneEuro.dCutoff);
+    this.speed.set(bone, filtered);
+    return alphaFor(dt, oneEuro.minCutoff + oneEuro.beta * filtered);
+  }
+
+  /** Pass oneEuro to smooth adaptively (inside a sign); otherwise tau is the time constant: longer between signs, shorter keeps a handshape crisp. */
+  step(target: Pose, spread: Spread, dt: number, tau: number = this.tau, oneEuro?: OneEuro): { pose: Pose; spread: Spread } {
     const a = dt <= 0 ? 1 : 1 - Math.exp(-dt / tau);
     const pose: Pose = {};
     for (const [bone, e] of Object.entries(target)) {
       if (bone.includes(".")) {
+        const prevT = this.prevTargetF.get(bone);
+        const speedNow = prevT && dt > 0 ? Math.hypot(e[0] - prevT[0], e[1] - prevT[1], e[2] - prevT[2]) / dt : 0;
+        this.prevTargetF.set(bone, e);
+        const k = this.alpha(bone, speedNow, dt, tau, oneEuro);
         const prev = this.f.get(bone) ?? e;
-        const next: Euler3 = [prev[0] + (e[0] - prev[0]) * a, prev[1] + (e[1] - prev[1]) * a, prev[2] + (e[2] - prev[2]) * a];
+        const next: Euler3 = [prev[0] + (e[0] - prev[0]) * k, prev[1] + (e[1] - prev[1]) * k, prev[2] + (e[2] - prev[2]) * k];
         this.f.set(bone, next);
         pose[bone] = next;
       } else {
         const tq = toQuat(e);
+        const prevT = this.prevTargetQ.get(bone);
+        const speedNow = prevT && dt > 0 ? (2 * Math.acos(Math.min(1, Math.abs(prevT.dot(tq))))) / dt : 0;
+        this.prevTargetQ.set(bone, tq.clone());
+        const k = this.alpha(bone, speedNow, dt, tau, oneEuro);
         const cur = this.q.get(bone);
-        const next = cur ? cur.slerp(tq, a) : tq;
+        const next = cur ? cur.slerp(tq, k) : tq;
         this.q.set(bone, next);
         pose[bone] = toEuler(next);
       }

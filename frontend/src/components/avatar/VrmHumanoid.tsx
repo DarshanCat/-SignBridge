@@ -3,9 +3,9 @@ import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { Color, NoToneMapping, PointLight, type Material, type Mesh, type ToneMapping, type WebGLRenderer } from "three";
+import { ACESFilmicToneMapping, Color, NoToneMapping, PointLight, type Material, type Mesh, type ToneMapping, type WebGLRenderer } from "three";
 import { ExpressionSmoother, Blinker, nmmFaceTargets } from "@/lib/avatar/face";
-import { PoseSmoother, withRelaxedRest } from "@/lib/avatar/idle";
+import { ONE_EURO_SIGN, PoseSmoother, withRelaxedRest } from "@/lib/avatar/idle";
 import { applyMixamoPose } from "@/lib/avatar/mixamo";
 import type { SequencePlayer } from "@/lib/avatar/player";
 import { measureAnatomy } from "@/lib/avatar/anatomy";
@@ -21,6 +21,7 @@ export const HAND_LIGHT = 0.12;
 export const TRANSITION_TAU = 0.07;
 
 export const VRM_URL = "/avatar/signer.vrm";
+export const ROCKETBOX_URL = "/avatar/rocketbox_f03.vrm";
 
 /** Outline of the toon materials: a little wider than the model's own and tinted from the base colour instead of pure black, so it reads as a soft ink line. */
 export const OUTLINE = { widthScale: 1.8, bodySkinWidth: 0.0032, minWidth: 0.0012, maxWidth: 0.003, darken: 0.38, mix: 1 } as const;
@@ -68,23 +69,27 @@ function prepareVrm(vrm: VRM): void {
   VRMUtils.removeUnnecessaryVertices(vrm.scene);
   VRMUtils.combineSkeletons(vrm.scene);
   VRMUtils.rotateVRM0(vrm); // no-op for VRM 1.0; turns a VRM 0.x model to face +z
+  // a skinned mesh is posed by its bones, so its bind pose bounds can be far from where it is drawn: never cull it
+  vrm.scene.traverse((o) => {
+    if ((o as Mesh).isMesh) o.frustumCulled = false;
+  });
   vrm.scene.userData.signbridgePrepared = true;
 }
 
-function useVrm(): VRM {
-  const gltf = useGLTF(VRM_URL, false, false, (loader) => {
+function useVrm(url: string): VRM {
+  const gltf = useGLTF(url, false, false, (loader) => {
     // drei's loader comes from three-stdlib and three-vrm is typed against three's own GLTFLoader; the objects are compatible at run time
     (loader as unknown as { register(cb: (parser: unknown) => unknown): void }).register((parser) => new VRMLoaderPlugin(parser as never));
   });
   const vrm = gltf.userData.vrm as VRM | undefined;
-  if (!vrm) throw new Error(`${VRM_URL} is not a VRM file`);
+  if (!vrm) throw new Error(`${url} is not a VRM file`);
   prepareVrm(vrm);
   return vrm;
 }
 
 /** Anime avatar (VRM) driven by the same clips, idle layer and smoothing as the Mixamo model. Throws if the file or its humanoid is unusable. */
-export function VrmModel({ player, onReady }: { player: SequencePlayer; onReady?: () => void }) {
-  const vrm = useVrm();
+export function VrmModel({ player, onReady, url = VRM_URL, realistic = false }: { player: SequencePlayer; onReady?: () => void; url?: string; realistic?: boolean }) {
+  const vrm = useVrm(url);
   const calm = useReducedMotion();
   const gl = useThree((s) => s.gl);
   const rig = useMemo(() => {
@@ -99,10 +104,10 @@ export function VrmModel({ player, onReady }: { player: SequencePlayer; onReady?
   useEffect(() => {
     styleToonMaterials(vrm.scene);
     const tone = gl.toneMapping;
-    setToneMapping(gl, NoToneMapping); // MToon draws its own shading; film tone mapping would wash out the toon bands
+    setToneMapping(gl, realistic ? ACESFilmicToneMapping : NoToneMapping); // MToon draws its own shading and film tone mapping would wash out the toon bands; the realistic PBR model wants it
     onReady?.();
     return () => setToneMapping(gl, tone);
-  }, [vrm, gl, onReady]);
+  }, [vrm, gl, onReady, realistic]);
 
   // the clips are retargeted onto this body at run time (its shoulders, mouth, head and arm lengths); a clip without source landmarks plays as before
   useEffect(() => {
@@ -131,15 +136,19 @@ export function VrmModel({ player, onReady }: { player: SequencePlayer; onReady?
     player.tick(dt);
     const target = withRelaxedRest(player.pose(), state.clock.elapsedTime, calm);
     // inside a sign the pose follows the source closely (crisp handshapes); between signs and at the ends it is smoothed more
-    const smooth = smoother.step(target.pose, target.spread, dt, player.phase() === "sign" ? SIGN_TAU : TRANSITION_TAU);
+    const inSign = player.phase() === "sign";
+    // the realistic avatar smooths adaptively inside a sign (a still hand is steadied, a fast stroke is not delayed); the anime avatar keeps its fixed time constants
+    const smooth = smoother.step(target.pose, target.spread, dt, inSign ? SIGN_TAU : TRANSITION_TAU, realistic && inSign ? ONE_EURO_SIGN : undefined);
     applyMixamoPose(rig, smooth.pose, smooth.spread);
     const em = vrm.expressionManager;
     if (em) {
-      const f = face.step(nmmFaceTargets(player.nmmState()), dt);
-      em.setValue("neutral", 1); // neutral face while signing; only the rule-based markers and blinking change it
+      em.setValue("neutral", 1); // neutral face while signing; only blinking (and, on the anime model, the rule-based markers) change it
       em.setValue("blink", blinker.step(dt));
-      em.setValue("surprised", f.surprised);
-      em.setValue("sad", f.sad);
+      if (!realistic) {
+        const f = face.step(nmmFaceTargets(player.nmmState()), dt);
+        em.setValue("surprised", f.surprised);
+        em.setValue("sad", f.sad);
+      }
     }
     vrm.update(dt); // copies the normalized pose to the skeleton, then expressions, look-at and spring bones (hair, cloth)
   });
