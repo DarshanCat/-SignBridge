@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="636" viewBox="0 -56 1200 636" role="img" aria-label="Activity diagram of both directions"><title>Activity diagram: both directions</title><style>
+svg text { fill:#e8ecf8; font-family: "Segoe UI", system-ui, Arial, sans-serif; }
+.ln { stroke:rgba(255,255,255,.45); stroke-width:1.6; fill:none; }
+.ls { stroke:#9aa4c7; stroke-width:1.2; stroke-dasharray:6 6; }
+.box { fill:rgba(255,255,255,.08); stroke:#5eead4; stroke-width:1.5; }
+.uc { fill:rgba(122,162,255,.16); stroke:#7aa2ff; stroke-width:1.5; }
+.ucx { fill:rgba(244,114,182,.14); stroke:#f472b6; stroke-width:1.5; }
+.bound { fill:rgba(255,255,255,.03); stroke:rgba(255,255,255,.35); stroke-width:1.6; stroke-dasharray:3 5; }
+.msg { stroke:#5eead4; stroke-width:1.8; fill:none; }
+.ret { stroke:#9aa4c7; stroke-width:1.5; fill:none; stroke-dasharray:6 5; }
+.inc { stroke:#fbbf24; stroke-width:1.5; fill:none; stroke-dasharray:6 5; }
+.ext { stroke:#f472b6; stroke-width:1.5; fill:none; stroke-dasharray:6 5; }
+.frag { fill:rgba(251,191,36,.07); stroke:#fbbf24; stroke-width:1.3; }
+.act { fill:rgba(94,234,212,.12); stroke:#5eead4; stroke-width:1.5; }
+.dec { fill:rgba(251,191,36,.14); stroke:#fbbf24; stroke-width:1.5; }
+.flow { stroke:#5eead4; stroke-width:1.8; fill:none; }
+.inc { marker-end:url(#ah3); } .ext { marker-end:url(#ah4); } .flow { marker-end:url(#ac); }
+.small { font-size:13px; } .tiny { font-size:12px; fill:#9aa4c7 !important; }
+</style><rect x="0" y="-56" width="1200" height="636" fill="#0f1230"/><text x="14" y="-22" font-size="26" font-weight="700" style="fill:#e8ecf8">Activity diagram: both directions</text>
+    <defs>
+      <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5eead4"></path></marker>
+    </defs>
+    <rect class="bound" x="2" y="2" width="1196" height="262" rx="14"></rect>
+    <rect class="bound" x="2" y="286" width="1196" height="268" rx="14"></rect>
+    <text class="small" x="16" y="24">Lane 1: Sign to Text</text>
+    <text class="small" x="16" y="308">Lane 2: Text to Sign</text>
+
+    <!-- lane 1 -->
+    <g class=""><circle cx="40" cy="110" r="12" fill="#5eead4"></circle></g>
+    <g class=""><rect class="act" x="66" y="82" width="118" height="56" rx="14"></rect><text x="125" y="107" text-anchor="middle" class="small">Capture</text><text x="125" y="123" text-anchor="middle" class="small">webcam frames</text></g>
+    <g class=""><rect class="act" x="206" y="82" width="118" height="56" rx="14"></rect><text x="265" y="107" text-anchor="middle" class="small">Extract 75</text><text x="265" y="123" text-anchor="middle" class="small">landmarks</text></g>
+    <g class=""><rect class="act" x="346" y="82" width="118" height="56" rx="14"></rect><text x="405" y="107" text-anchor="middle" class="small">Segment sign</text><text x="405" y="123" text-anchor="middle" class="small">(hands up, rest)</text></g>
+    <g class=""><rect class="act" x="486" y="82" width="124" height="56" rx="14"></rect><text x="548" y="107" text-anchor="middle" class="small">Normalize,</text><text x="548" y="123" text-anchor="middle" class="small">resample 32x225</text></g>
+    <g class=""><rect class="act" x="632" y="82" width="104" height="56" rx="14"></rect><text x="684" y="107" text-anchor="middle" class="small">CNN</text><text x="684" y="123" text-anchor="middle" class="small">softmax</text></g>
+    <g class=""><path class="dec" d="M800 70L866 110L800 150L734 110z"></path><text x="800" y="106" text-anchor="middle" class="tiny" style="fill:#fbbf24 !important">confidence</text><text x="800" y="121" text-anchor="middle" class="tiny" style="fill:#fbbf24 !important">at least 0.7?</text></g>
+    <g class=""><rect class="act" x="910" y="82" width="140" height="56" rx="14"></rect><text x="980" y="107" text-anchor="middle" class="small">Add gloss, build</text><text x="980" y="123" text-anchor="middle" class="small">English sentence</text></g>
+    <g class=""><circle cx="1120" cy="110" r="13" fill="none" stroke="#5eead4" stroke-width="2"></circle><circle cx="1120" cy="110" r="7" fill="#5eead4"></circle></g>
+    <g class=""><rect class="act" x="734" y="188" width="132" height="50" rx="14" style="stroke:#f472b6;fill:rgba(244,114,182,.12)"></rect><text x="800" y="210" text-anchor="middle" class="small">UNRECOGNIZED</text><text x="800" y="226" text-anchor="middle" class="tiny">nothing added</text></g>
+    <g>
+      <line class="flow" x1="52" y1="110" x2="64" y2="110"></line>
+      <line class="flow" x1="184" y1="110" x2="204" y2="110"></line>
+      <line class="flow" x1="324" y1="110" x2="344" y2="110"></line>
+      <line class="flow" x1="464" y1="110" x2="484" y2="110"></line>
+      <line class="flow" x1="610" y1="110" x2="630" y2="110"></line>
+      <line class="flow" x1="736" y1="110" x2="732" y2="110"></line>
+      <line class="flow" x1="866" y1="110" x2="908" y2="110"></line>
+      <line class="flow" x1="1050" y1="110" x2="1105" y2="110"></line>
+      <line class="flow" x1="800" y1="150" x2="800" y2="186"></line>
+      <path class="flow" d="M734 213H125V140"></path>
+    </g>
+    <text class="tiny" x="872" y="102">yes</text>
+    <text class="tiny" x="808" y="170">no</text>
+    <text class="tiny" x="400" y="206">next sign: back to capture</text>
+
+    <!-- lane 2 -->
+    <g class=""><circle cx="40" cy="400" r="12" fill="#f472b6"></circle></g>
+    <g class=""><rect class="act" x="66" y="372" width="118" height="56" rx="14" style="stroke:#f472b6;fill:rgba(244,114,182,.12)"></rect><text x="125" y="397" text-anchor="middle" class="small">Type English</text><text x="125" y="413" text-anchor="middle" class="small">message</text></g>
+    <g class=""><rect class="act" x="206" y="372" width="132" height="56" rx="14" style="stroke:#f472b6;fill:rgba(244,114,182,.12)"></rect><text x="272" y="397" text-anchor="middle" class="small">spaCy parse and</text><text x="272" y="413" text-anchor="middle" class="small">rules to gloss</text></g>
+    <g class=""><rect class="act" x="360" y="372" width="128" height="56" rx="14" style="stroke:#f472b6;fill:rgba(244,114,182,.12)"></rect><text x="424" y="397" text-anchor="middle" class="small">Look up a clip</text><text x="424" y="413" text-anchor="middle" class="small">for each gloss</text></g>
+    <g class=""><path class="dec" d="M574 360L636 400L574 440L512 400z"></path><text x="574" y="397" text-anchor="middle" class="tiny" style="fill:#fbbf24 !important">clip</text><text x="574" y="412" text-anchor="middle" class="tiny" style="fill:#fbbf24 !important">exists?</text></g>
+    <g class=""><rect class="act" x="690" y="372" width="140" height="56" rx="14" style="stroke:#f472b6;fill:rgba(244,114,182,.12)"></rect><text x="760" y="397" text-anchor="middle" class="small">Retarget, smooth,</text><text x="760" y="413" text-anchor="middle" class="small">crossfade clips</text></g>
+    <g class=""><rect class="act" x="852" y="372" width="150" height="56" rx="14" style="stroke:#f472b6;fill:rgba(244,114,182,.12)"></rect><text x="927" y="397" text-anchor="middle" class="small">Play on avatar,</text><text x="927" y="413" text-anchor="middle" class="small">highlight chip</text></g>
+    <g class=""><circle cx="1090" cy="400" r="13" fill="none" stroke="#f472b6" stroke-width="2"></circle><circle cx="1090" cy="400" r="7" fill="#f472b6"></circle></g>
+    <g class=""><rect class="act" x="506" y="478" width="136" height="50" rx="14" style="stroke:#fbbf24;fill:rgba(251,191,36,.10)"></rect><text x="574" y="500" text-anchor="middle" class="small">Report "no clip"</text><text x="574" y="516" text-anchor="middle" class="tiny">never substituted</text></g>
+    <g>
+      <line class="flow" x1="52" y1="400" x2="64" y2="400"></line>
+      <line class="flow" x1="184" y1="400" x2="204" y2="400"></line>
+      <line class="flow" x1="338" y1="400" x2="358" y2="400"></line>
+      <line class="flow" x1="488" y1="400" x2="510" y2="400"></line>
+      <line class="flow" x1="636" y1="400" x2="688" y2="400"></line>
+      <line class="flow" x1="830" y1="400" x2="850" y2="400"></line>
+      <line class="flow" x1="1002" y1="400" x2="1075" y2="400"></line>
+      <line class="flow" x1="574" y1="440" x2="574" y2="476"></line>
+      <path class="flow" d="M642 503H1030V428"></path>
+    </g>
+    <text class="tiny" x="648" y="392">yes</text>
+    <text class="tiny" x="582" y="462">no</text>
+    <text class="tiny" x="760" y="520">continue with the next gloss</text>
+  </svg>

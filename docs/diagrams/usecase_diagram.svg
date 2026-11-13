@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="576" viewBox="0 -56 1200 576" role="img" aria-label="Use case diagram of SignBridge"><title>Use case diagram of SignBridge</title><style>
+svg text { fill:#e8ecf8; font-family: "Segoe UI", system-ui, Arial, sans-serif; }
+.ln { stroke:rgba(255,255,255,.45); stroke-width:1.6; fill:none; }
+.ls { stroke:#9aa4c7; stroke-width:1.2; stroke-dasharray:6 6; }
+.box { fill:rgba(255,255,255,.08); stroke:#5eead4; stroke-width:1.5; }
+.uc { fill:rgba(122,162,255,.16); stroke:#7aa2ff; stroke-width:1.5; }
+.ucx { fill:rgba(244,114,182,.14); stroke:#f472b6; stroke-width:1.5; }
+.bound { fill:rgba(255,255,255,.03); stroke:rgba(255,255,255,.35); stroke-width:1.6; stroke-dasharray:3 5; }
+.msg { stroke:#5eead4; stroke-width:1.8; fill:none; }
+.ret { stroke:#9aa4c7; stroke-width:1.5; fill:none; stroke-dasharray:6 5; }
+.inc { stroke:#fbbf24; stroke-width:1.5; fill:none; stroke-dasharray:6 5; }
+.ext { stroke:#f472b6; stroke-width:1.5; fill:none; stroke-dasharray:6 5; }
+.frag { fill:rgba(251,191,36,.07); stroke:#fbbf24; stroke-width:1.3; }
+.act { fill:rgba(94,234,212,.12); stroke:#5eead4; stroke-width:1.5; }
+.dec { fill:rgba(251,191,36,.14); stroke:#fbbf24; stroke-width:1.5; }
+.flow { stroke:#5eead4; stroke-width:1.8; fill:none; }
+.inc { marker-end:url(#ah3); } .ext { marker-end:url(#ah4); } .flow { marker-end:url(#ac); }
+.small { font-size:13px; } .tiny { font-size:12px; fill:#9aa4c7 !important; }
+</style><rect x="0" y="-56" width="1200" height="576" fill="#0f1230"/><text x="14" y="-22" font-size="26" font-weight="700" style="fill:#e8ecf8">Use case diagram of SignBridge</text>
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5eead4"></path></marker>
+      <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa4c7"></path></marker>
+      <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fbbf24"></path></marker>
+      <marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f472b6"></path></marker>
+    </defs>
+    <rect class="bound" x="245" y="2" width="710" height="494" rx="18"></rect>
+    <text class="small" x="262" y="22">SignBridge system</text>
+
+    <!-- associations -->
+    <g class="ln">
+      <line class="" x1="112" y1="205" x2="285" y2="90"></line>
+      <line class="" x1="112" y1="205" x2="288" y2="155"></line>
+      <line class="" x1="112" y1="205" x2="285" y2="222"></line>
+      <line class="" x1="112" y1="205" x2="288" y2="285"></line>
+      <line class="" x1="112" y1="205" x2="290" y2="355"></line>
+      <line class="" x1="112" y1="440" x2="288" y2="428"></line>
+      <line class="" x1="1088" y1="205" x2="915" y2="90"></line>
+      <line class="" x1="1088" y1="205" x2="935" y2="190"></line>
+      <line class="" x1="1088" y1="205" x2="915" y2="285"></line>
+      <line class="" x1="1088" y1="205" x2="915" y2="360"></line>
+    </g>
+    <!-- include / extend -->
+    <line class="inc" x1="470" y1="87" x2="520" y2="108"></line>
+    <line class="inc" x1="470" y1="150" x2="520" y2="125"></line>
+    <line class="ext" x1="520" y1="52" x2="470" y2="72"></line>
+    <line class="inc" x1="730" y1="190" x2="704" y2="190"></line>
+    <line class="ext" x1="690" y1="243" x2="742" y2="209"></line>
+    <text class="tiny" x="484" y="96">include</text>
+    <text class="tiny" x="470" y="58">extend</text>
+    <text class="tiny" x="696" y="182">include</text>
+    <text class="tiny" x="728" y="246">extend</text>
+
+    <!-- use cases left -->
+    <g class=""><ellipse class="uc" cx="385" cy="85" rx="100" ry="26"></ellipse><text x="385" y="90" text-anchor="middle" class="small">Recognize isolated sign</text></g>
+    <g class=""><ellipse class="uc" cx="385" cy="155" rx="100" ry="26"></ellipse><text x="385" y="160" text-anchor="middle" class="small">Recognize continuous signs</text></g>
+    <g class=""><ellipse class="uc" cx="385" cy="222" rx="100" ry="26"></ellipse><text x="385" y="227" text-anchor="middle" class="small">Send signed message</text></g>
+    <g class=""><ellipse class="uc" cx="385" cy="290" rx="100" ry="26"></ellipse><text x="385" y="295" text-anchor="middle" class="small">Toggle landmark overlay</text></g>
+    <g class=""><ellipse class="uc" cx="385" cy="358" rx="100" ry="26"></ellipse><text x="385" y="363" text-anchor="middle" class="small">Record sign takes</text></g>
+    <g class=""><ellipse class="uc" cx="385" cy="428" rx="100" ry="26"></ellipse><text x="385" y="433" text-anchor="middle" class="small">Review clips (signer)</text></g>
+    <!-- center -->
+    <g class=""><ellipse class="ucx" cx="610" cy="45" rx="92" ry="22"></ellipse><text x="610" y="50" text-anchor="middle" class="small">Show UNRECOGNIZED</text></g>
+    <g class=""><ellipse class="ucx" cx="610" cy="116" rx="92" ry="22"></ellipse><text x="610" y="121" text-anchor="middle" class="small">Extract landmarks</text></g>
+    <g class=""><ellipse class="ucx" cx="610" cy="188" rx="92" ry="22"></ellipse><text x="610" y="193" text-anchor="middle" class="small">Convert text to gloss</text></g>
+    <g class=""><ellipse class="ucx" cx="610" cy="258" rx="92" ry="22"></ellipse><text x="610" y="263" text-anchor="middle" class="small">Report "no clip"</text></g>
+    <!-- right -->
+    <g class=""><ellipse class="uc" cx="810" cy="85" rx="100" ry="26"></ellipse><text x="810" y="90" text-anchor="middle" class="small">Type message</text></g>
+    <g class=""><ellipse class="uc" cx="830" cy="190" rx="100" ry="26"></ellipse><text x="830" y="195" text-anchor="middle" class="small">Watch avatar sign</text></g>
+    <g class=""><ellipse class="uc" cx="810" cy="285" rx="100" ry="26"></ellipse><text x="810" y="290" text-anchor="middle" class="small">Control playback, speed</text></g>
+    <g class=""><ellipse class="uc" cx="810" cy="360" rx="100" ry="26"></ellipse><text x="810" y="365" text-anchor="middle" class="small">Read English sentence</text></g>
+
+    <!-- actors -->
+    <g class="">
+      <circle cx="90" cy="165" r="14" fill="none" stroke="#5eead4" stroke-width="2"></circle><path d="M90 179V225M62 195H118M90 225L68 262M90 225L112 262" stroke="#5eead4" stroke-width="2" fill="none"></path>
+      <text x="90" y="282" text-anchor="middle" class="small" style="font-weight:700">Deaf signer</text>
+    </g>
+    <g class="">
+      <circle cx="90" cy="400" r="12" fill="none" stroke="#fbbf24" stroke-width="2"></circle><path d="M90 412V448M66 428H114M90 448L72 480M90 448L108 480" stroke="#fbbf24" stroke-width="2" fill="none"></path>
+      <text x="90" y="496" text-anchor="middle" class="small" style="font-weight:700">Signer reviewer</text>
+    </g>
+    <g class="">
+      <circle cx="1110" cy="165" r="14" fill="none" stroke="#f472b6" stroke-width="2"></circle><path d="M1110 179V225M1082 195H1138M1110 225L1088 262M1110 225L1132 262" stroke="#f472b6" stroke-width="2" fill="none"></path>
+      <text x="1110" y="282" text-anchor="middle" class="small" style="font-weight:700">Hearing user</text>
+    </g>
+  </svg>
