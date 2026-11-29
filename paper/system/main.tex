@@ -28,7 +28,7 @@ Email: \todo{author email}}}
 \maketitle
 
 \begin{abstract}
-We describe \signbridge{}, an open research prototype that connects Indian Sign Language (ISL) and English in both directions inside a web browser. In the sign-to-text direction, MediaPipe Holistic extracts 75 hand and body landmarks in the browser, only landmark numbers leave the machine, and a 1D CNN trained on the INCLUDE dataset recognizes one isolated sign at a time from 262 classes; signs below a confidence threshold of 0.7 are reported as UNRECOGNIZED, and a rule-based segmenter lets a user chain signs separated by pauses into a sentence. In the text-to-sign direction, a spaCy and rule pipeline converts English to ISL gloss, and 262 animation clips, retargeted from landmark samples at run time, are played on a rigged 3D avatar with inverse kinematics, joint limits and crossfades. On the CNN, validation macro-F1 is 0.913 over three seeds, against 0.818 for a BiGRU and 0.684 for a Transformer; at the live threshold the single test evaluation answers 86.8\,\% of samples with 95.5\,\% of those correct. We report what does not work: the segmenter cannot separate signs signed back to back, and on continuous sentence videos of another corpus the pipeline recognized 0 of 334 covered signs. Clips and gloss rules are not reviewed by a signer. All INCLUDE numbers are on the authors' predefined split and signer independence is not verified.
+We describe \signbridge{}, an open research prototype that connects Indian Sign Language (ISL) and English in both directions inside a web browser. In the sign-to-text direction, MediaPipe Holistic extracts 75 hand and body landmarks in the browser, only landmark numbers leave the machine, and a 1D CNN trained on the INCLUDE dataset recognizes one isolated sign at a time from 262 classes; signs below a confidence threshold of 0.7 are reported as UNRECOGNIZED, and a rule-based segmenter lets a user chain signs separated by pauses into a sentence. In the text-to-sign direction, a spaCy and rule pipeline converts English to ISL gloss, and 262 animation clips, retargeted from landmark samples at run time, are played on a rigged 3D avatar with inverse kinematics, joint limits and crossfades. On the CNN, validation macro-F1 is 0.913 over three seeds, against 0.818 for a BiGRU and 0.684 for a Transformer; at the live threshold the single test evaluation answers 86.8\,\% of samples with 95.5\,\% of those correct. We report what does not work: the segmenter cannot separate signs signed back to back, and on continuous sentence videos of another corpus the pipeline recognized 0 of 334 covered signs. Clips and gloss rules are not reviewed by a signer. A human-gated self-training pipeline is proposed as future work and is not implemented. All INCLUDE numbers are on the authors' predefined split and signer independence is not verified.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -223,8 +223,48 @@ One whole sign over the WebSocket & 33.6 (201.3)\\
 
 \textbf{Ethics and licences.} The prototype sends landmark numbers only and stores no video. We used only the public INCLUDE videos and split lists and collected no new video of any person. The INCLUDE licence is stated differently by two sources (CC BY 4.0 and CC BY-NC-SA 4.0); we comply with the stricter one, so INCLUDE-derived material may only be shared non-commercially with attribution. The avatar model is under the MIT licence~\cite{gonzalez2020rocketbox}. The prototype is not a translation or interpreting service and must not be used where an error could harm a person.
 
+\section{Planned Work: A Self-Training Module}\label{sec:future}
+\textbf{Status.} This section describes work that is \emph{planned and not implemented}. No self-training code has been run, and no result in this paper comes from it. We include it because the limits reported above (a closed vocabulary of 262 classes, a gap between dataset and webcam input, and no data from new signers) point to the same next step: a recognizer that keeps improving as new, reviewed data arrives, without anyone repeating the training by hand.
+
+\textbf{Goal.} A module that, when enough new reviewed data has accumulated, retrains the recognizer, checks that the new model is better than the deployed one on data it never saw, and only then replaces it, with the old model kept for rollback. ``Auto-training'' here means an automated, gated pipeline. It does \emph{not} mean that the deployed model changes its weights while people use it, because online updates on unreviewed predictions can drift and cannot be audited.
+
+\textbf{Loop.} The planned loop has six stages (Table~\ref{tab:self}):
+\begin{enumerate}
+\item \emph{Collect.} New landmark sequences come from guided recording sessions (a signer ID, never a name; landmarks only, no video) and, only if a user opts in, from live signs that the user confirmed or corrected in the interface.
+\item \emph{Select.} Candidates are chosen where the model is least certain (a confidence band below the threshold, chosen on validation) or where two models disagree, because those samples carry the most information and cost the reviewer the least time per gain.
+\item \emph{Review gate.} A person reviews each candidate label; for sign language, a fluent ISL signer. A model prediction is never used as its own label: a self-assigned pseudo-label of a confident answer is used only for a sampled, audited share, and never in the validation or test sets, to avoid confirmation bias.
+\item \emph{Retrain.} Training follows the fixed protocol of this paper (same preprocessing, same split rules, several seeds), with INCLUDE samples replayed next to the new data so that old classes are not forgotten. Splitting is by signer: test signers are fixed before any result is seen and are never trained on, validated on or tuned on.
+\item \emph{Gate.} A candidate model is promoted only if it improves macro-F1 on the new validation signers and does not fall below the deployed model on the INCLUDE validation split by more than a margin that is fixed before the experiment. The confidence threshold is recomputed on validation by the same rule as today. The test split is evaluated once per released model.
+\item \emph{Release and rollback.} A promoted model gets a version number, its configuration, seeds and data manifest are stored with it, and the previous version can be restored by one step.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{The self-training loop: what exists in the prototype today and what is new. ``Today'' means implemented and used; ``New'' means not implemented.}
+\label{tab:self}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|p{1.35cm}|p{3.05cm}|p{3.35cm}|}
+\hline
+Stage & Today & New\\
+\hline
+Collect & Guided recording of landmarks with quality rules and signer IDs & Opt-in confirmed or corrected live signs\\
+Select & Confidence and top-three shown to the user & Uncertainty and disagreement based candidate queue\\
+Review gate & A review page for clips and a signer review tab & Label review by a fluent signer before any training use\\
+Retrain & Training script, fixed signer roles, combined manifest builder & Scheduled or threshold triggered run with INCLUDE replay\\
+Gate & Validation-chosen threshold, test evaluated once & Automatic candidate against deployed comparison with a preset margin\\
+Release & Model files and a threshold file & Versioned registry, stored manifests, one-step rollback\\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Evaluation plan.} We would report, for every candidate and for the deployed model: macro-F1 and top-1 on held-out signers; accuracy and coverage at the threshold; calibration of the confidence; the same on the INCLUDE validation split to show non-regression; and per-signer results, because one new signer can dominate a small set. Comparisons would use several seeds and paired intervals as in Section~\ref{sec:eval}, and every INCLUDE number would stay labelled with the \splitlabel{}. The data needed is a set of signers recorded across days, lighting and camera heights, with at least a validation signer and a test signer separate from the training signers; the fixed roles of our recording plan allow one test signer, which would describe that person, not people in general.
+
+\textbf{Risks and safeguards.} (1) \emph{Label noise from non-signers:} labels from people who are not fluent in ISL teach the model their guess, so recorded data is called ISL only after a signer has reviewed it. (2) \emph{Feedback loops:} pseudo-labels from the deployed model reinforce its own errors, so they are excluded from validation and test and audited. (3) \emph{Forgetting:} replay of INCLUDE and the non-regression gate guard the old 262 classes. (4) \emph{Distribution drift in the data collected:} the selection rule favours hard samples, so validation data is always drawn independently of the selection rule. (5) \emph{Privacy:} recordings need consent, store landmarks only under a signer ID, and can be deleted per signer. (6) \emph{Over-claiming:} a model trained on a handful of signers is evaluated and described as such.
+
+\textbf{What the module would not do.} It would not make continuous sentence recognition work: that needs sentence-level data and a different model (Section~\ref{sec:eval}). It would not create clips or fingerspelling letters for the avatar, which need to be recorded and reviewed separately. It would not remove the need for a signer to review data, the one step that cannot be automated.
+
 \section{Conclusion}
-\signbridge{} shows a complete, privacy-preserving chain between ISL and English in a browser, with a recognizer that refuses to guess below a validated threshold, a text-to-sign chain that reports what it cannot sign, and an avatar retargeter that works across body proportions. Its measurements also bound what it can do: isolated signs with pauses, a gap between offline and browser input that depends on picture shape, and no continuous sentence recognition. The next steps are review of the clips and rules by ISL signers, recording the missing signs and fingerspelling letters, and an evaluation with real webcam users. \todo{Add code and data availability statement.}
+\signbridge{} shows a complete, privacy-preserving chain between ISL and English in a browser, with a recognizer that refuses to guess below a validated threshold, a text-to-sign chain that reports what it cannot sign, and an avatar retargeter that works across body proportions. Its measurements also bound what it can do: isolated signs with pauses, a gap between offline and browser input that depends on picture shape, and no continuous sentence recognition. The next steps are review of the clips and rules by ISL signers, recording the missing signs and fingerspelling letters, an evaluation with real webcam users, and a human-gated self-training pipeline (Section~\ref{sec:future}), which is planned and not yet implemented. \todo{Add code and data availability statement.}
 
 \section*{Acknowledgment}
 We thank the INCLUDE authors for the dataset. \todo{add acknowledgments}
