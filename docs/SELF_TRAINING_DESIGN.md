@@ -11,9 +11,9 @@ Why it is needed (from the measured limits): a closed vocabulary of 262 classes 
 ## 2. The loop
 
 ```
- collect  ->  select  ->  review gate  ->  retrain  ->  gate  ->  release / rollback
-   ^                                                                     |
-   +---------------------------- new data -------------------------------+
+ collect > select > review gate > retrain > gate > release or rollback
+   ^                                                      |
+   |__________________ new data _________________________|
 ```
 
 | Stage | Rule | What exists now | What is new |
