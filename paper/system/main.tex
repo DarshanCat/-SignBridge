@@ -1,0 +1,250 @@
+% SignBridge system paper, IEEE conference format (two columns).
+% Overleaf: create a blank project, replace main.tex with this file, choose pdfLaTeX. IEEEtran is built into Overleaf, so no other file is needed.
+% The bibliography is inline (thebibliography), so no .bib file or BibTeX run is needed.
+% Every number comes from docs/evaluation/ and docs/*.md of the repository (see the source comments next to each table). Nothing is estimated.
+% Every reference is written from memory and marked VERIFY: check title, authors, venue, year, pages and DOI of each one before submission.
+% Blue [bracketed] text is a placeholder to fill in or remove.
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+
+\newcommand{\todo}[1]{{\color{blue}\textbf{[#1]}}}
+\newcommand{\signbridge}{\textsc{SignBridge}}
+\newcommand{\splitlabel}{authors' predefined split, signer independence not verified}
+
+\begin{document}
+
+\title{SignBridge: A Browser-Based Bidirectional Indian Sign Language and English Prototype with Landmark Recognition and a Retargeted 3D Avatar}
+
+\author{\IEEEauthorblockN{Darshan BG}
+\IEEEauthorblockA{Independent researcher\\
+Email: \todo{author email}}}
+
+\maketitle
+
+\begin{abstract}
+We describe \signbridge{}, an open research prototype that connects Indian Sign Language (ISL) and English in both directions inside a web browser. In the sign-to-text direction, MediaPipe Holistic extracts 75 hand and body landmarks in the browser, only landmark numbers leave the machine, and a 1D CNN trained on the INCLUDE dataset recognizes one isolated sign at a time from 262 classes; signs below a confidence threshold of 0.7 are reported as UNRECOGNIZED, and a rule-based segmenter lets a user chain signs separated by pauses into a sentence. In the text-to-sign direction, a spaCy and rule pipeline converts English to ISL gloss, and 262 animation clips, retargeted from landmark samples at run time, are played on a rigged 3D avatar with inverse kinematics, joint limits and crossfades. On the CNN, validation macro-F1 is 0.913 over three seeds, against 0.818 for a BiGRU and 0.684 for a Transformer; at the live threshold the single test evaluation answers 86.8\,\% of samples with 95.5\,\% of those correct. We report what does not work: the segmenter cannot separate signs signed back to back, and on continuous sentence videos of another corpus the pipeline recognized 0 of 334 covered signs. Clips and gloss rules are not reviewed by a signer. All INCLUDE numbers are on the authors' predefined split and signer independence is not verified.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Indian Sign Language, sign language recognition, MediaPipe, landmark classification, sign language avatar, gloss, accessibility
+\end{IEEEkeywords}
+
+\section{Introduction}
+Deaf and hard-of-hearing people in India use Indian Sign Language, and most hearing people do not. Tools that translate in both directions would help, but ISL has far fewer public resources than English, and a working demonstration has to deal with problems that offline benchmarks do not show: a webcam instead of the dataset camera, a user who signs one sign at a time or several in a row, signs the avatar has no clip for, and a person who will take a wrong answer at face value.
+
+\signbridge{} is a research prototype, not an interpreting service. Its aim is to show an end-to-end chain that is honest about its limits at every step. The contributions are:
+\begin{enumerate}
+\item A browser-based chain from webcam to English text in which video never leaves the machine and a prediction below a validation-chosen confidence threshold is reported as UNRECOGNIZED instead of a guess (Section~\ref{sec:s2t}).
+\item A rule-based sign segmenter and gloss-to-English step that turn isolated recognition into a sentence when the user pauses between signs, with its measured limits (Sections~\ref{sec:s2t} and~\ref{sec:eval}).
+\item A text-to-sign chain from English to ISL gloss to a library of landmark-based clips, played on a 3D avatar by a run-time retargeter that works for different body proportions, and that reports a missing clip instead of substituting one (Section~\ref{sec:t2s}).
+\item A set of measurements, including negative results: the loss between offline and browser input, the frame-rate effect, a failed continuous-sentence test, and the accuracy of the avatar retargeting (Section~\ref{sec:eval}).
+\end{enumerate}
+We make no novelty claim over the cited recognition methods; the contribution is the integrated, measured system and the rules that keep it from over-claiming.
+
+\section{Related Work}
+INCLUDE~\cite{sridhar2020include} is a large ISL word-level dataset of 263 classes recorded by native signers; we use it for training and for every recognition result. Word-level datasets and methods for other sign languages, such as WLASL~\cite{li2020wlasl}, and skeleton-aware multi-modal approaches~\cite{jiang2021sam} show that keypoint inputs are competitive with raw video. Surveys~\cite{rastgoo2021survey} and an interdisciplinary perspective~\cite{bragg2019interdisciplinary} describe the open problems of recognition, generation and translation, including that systems rarely involve Deaf people and that word-level recognition is far from translation. For landmarks we use MediaPipe~\cite{lugaresi2019mediapipe} with its pose~\cite{bazarevsky2020blazepose} and hand~\cite{zhang2020mediapipehands} models. Our classifiers are a 1D CNN, a bidirectional GRU~\cite{cho2014gru,schuster1997birnn} and a Transformer encoder~\cite{vaswani2017attention}. Rejecting low-confidence answers follows the idea of selective prediction and uses the confidence of the softmax output; neural confidence is often poorly calibrated~\cite{guo2017calibration}, so we choose the threshold on validation data and report its coverage. For the avatar we use a freely licensed rigged character~\cite{gonzalez2020rocketbox} and an adaptive speed-based filter in the family of the 1 euro filter~\cite{casiez2012oneeuro}. \todo{Add related work on sign generation and ISL translation after a literature search; none is claimed here.}
+
+\section{System Overview}
+Figure~\ref{fig:arch} shows the two chains. The front end (Next.js, React, React Three Fiber) runs MediaPipe Holistic in the browser and draws the avatar; the back end (FastAPI, PyTorch on CPU, spaCy) classifies landmark sequences and converts text to gloss. The recognition channel is a WebSocket that carries only landmark numbers. The two chains share no model. Every stage reports what it could not do (no trained model, unusable landmarks, a gloss without a clip) instead of substituting output.
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.5cm,
+  box/.style={draw, rounded corners=2pt, minimum height=0.9cm, align=center, font=\small, inner sep=3pt, fill=blue!6},
+  tbox/.style={draw, rounded corners=2pt, minimum height=0.9cm, align=center, font=\small, inner sep=3pt, fill=green!8},
+  dec/.style={draw, diamond, aspect=2.2, align=center, font=\small, inner sep=1pt, fill=yellow!15},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}]
+  \node[font=\bfseries\small, anchor=west] (l1) at (0,1.6) {Sign to Text (browser and server)};
+  \node[box] (a1) at (0.9,0.6) {Webcam\\{\scriptsize 6.7 fps}};
+  \node[box, right=of a1] (a2) {MediaPipe\\Holistic\\{\scriptsize 75 points}};
+  \node[box, right=of a2] (a3) {Landmarks\\{\scriptsize 225 values}\\{\scriptsize WebSocket}};
+  \node[box, right=of a3] (a4) {Sign\\segmenter\\{\scriptsize rules}};
+  \node[box, right=of a4] (a5) {Normalize,\\resample\\{\scriptsize 32$\times$225}};
+  \node[box, right=of a5] (a6) {1D CNN\\{\scriptsize 262 classes}};
+  \node[dec, right=of a6] (a7) {conf.\\$\ge 0.7$?};
+  \node[box, right=of a7] (a8) {Gloss,\\English\\rules};
+  \node[box, below=0.45cm of a7, fill=red!8] (a9) {UNRECOGNIZED};
+  \foreach \x/\y in {a1/a2,a2/a3,a3/a4,a4/a5,a5/a6,a6/a7,a7/a8} \draw[arr] (\x) -- (\y);
+  \draw[arr] (a7) -- (a9);
+  \node[font=\scriptsize] at ($(a7)!0.5!(a8)+(0,0.25)$) {yes};
+  \node[font=\scriptsize, right] at ($(a7)!0.5!(a9)+(0.05,0)$) {no};
+
+  \node[font=\bfseries\small, anchor=west] (l2) at (0,-2.3) {Text to Sign};
+  \node[tbox] (b1) at (0.9,-3.3) {English\\text};
+  \node[tbox, right=of b1] (b2) {spaCy\\and rules};
+  \node[tbox, right=of b2] (b3) {ISL\\gloss\\{\scriptsize + markers}};
+  \node[tbox, right=of b3] (b4) {Clip lookup\\{\scriptsize 262 clips}};
+  \node[dec, right=of b4] (b5) {clip\\exists?};
+  \node[tbox, right=of b5] (b6) {Retarget:\\IK, finger\\limits};
+  \node[tbox, right=of b6] (b7) {Smooth,\\crossfade};
+  \node[tbox, right=of b7] (b8) {3D avatar\\{\scriptsize VRM}};
+  \node[tbox, below=0.45cm of b5, fill=red!8] (b9) {``no clip for X''\\{\scriptsize never substituted}};
+  \foreach \x/\y in {b1/b2,b2/b3,b3/b4,b4/b5,b5/b6,b6/b7,b7/b8} \draw[arr] (\x) -- (\y);
+  \draw[arr] (b5) -- (b9);
+  \node[font=\scriptsize] at ($(b5)!0.5!(b6)+(0,0.25)$) {yes};
+  \node[font=\scriptsize, right] at ($(b5)!0.5!(b9)+(0.05,0)$) {no};
+\end{tikzpicture}}
+\caption{The two chains of \signbridge{}. Blue: sign to text. Green: text to sign. A recognition below the confidence threshold and a gloss without a clip are reported to the user, never replaced by a guess.}
+\label{fig:arch}
+\end{figure*}
+
+\section{Sign to Text}\label{sec:s2t}
+\textbf{Capture and landmarks.} The browser requests 1280$\times$720 video, because the model was trained on 16:9 videos, and runs MediaPipe Holistic (model complexity 0, CPU delegate) with one frame in flight, so the frame rate is whatever extraction reaches: 6.7 frames per second on our development machine (Section~\ref{sec:eval}). A frame keeps the 33 pose points and 21 points per hand, 75 points and 225 values; the vertical coordinate is rescaled to 16:9. The rolling buffer holds 60 landmark frames, not video. Fifty face points are also extracted but the deployed model does not use them (a face block gave no clear validation gain).
+
+\textbf{Normalization.} On the server each frame is translated to the shoulder midpoint and scaled by the shoulder distance; a frame without a usable pose is dropped and a missing hand is zeros. Gaps of at most three frames in a hand track are filled by linear interpolation when the hand is seen on both sides, and the sequence is resampled linearly to 32 frames, giving a $32\times225$ input. The same function serves training and live use.
+
+\textbf{Classifier and threshold.} The deployed model is a 1D CNN with three convolution layers (kernel sizes 5, 5 and 3) with batch normalization and ReLU, 343,558 parameters and 262 output classes. We compare it with a two-layer BiGRU and a Transformer encoder with four heads, trained on the same split, seed and settings (Adam, learning rate 0.001, cross-entropy, batch size 16, early stopping with patience 10, Gaussian noise of standard deviation 0.01). The server returns the softmax top three and its confidence. The confidence threshold is the lowest value of $\{0,0.3,0.5,0.7,0.8,0.9,0.95\}$ that gives at least 95\,\% accuracy among answered \emph{validation} samples; for the CNN it is 0.7 (validation coverage 0.882, accuracy among answered 0.961). Below it the answer is UNRECOGNIZED and nothing is added.
+
+\textbf{Segmentation.} For continuous signing the browser sends frames in chunks every 250 ms. A frame is ``engaged'' when a wrist is above a rest line (2.0 shoulder widths below the shoulder midpoint) and the wrists moved during the last ten frames. A sign opens after two engaged frames and closes after six rest frames; the segment keeps five frames before and four after it, and segments with fewer than six engaged frames are dropped. Each segment goes through the same classifier and threshold. The method needs a short rest between signs; signs signed back to back cannot be separated.
+
+\textbf{Gloss to English.} Accepted glosses accumulate (up to 30, with undo and clear). A rule-based step adds tense from time signs, articles, the copula, and ``to'' after motion verbs: the sequence YESTERDAY I MARKET GO becomes ``I went to the market yesterday.'' The model gives a confidence per sign only; there is no sentence-level confidence.
+
+\section{Text to Sign}\label{sec:t2s}
+\textbf{Text to gloss.} English is parsed with spaCy (tokens, part-of-speech tags, lemmas, dependencies) and converted by assumed rules: time signs first, then subject and objects, the verb, negation, modals, and question words last; articles, the copula, auxiliaries, prepositions and punctuation are dropped; words not in the dictionary are marked for fingerspelling. Negation and questions are reported as non-manual marker tags. For example, ``Where is the hospital?'' gives HOSPITAL WHERE with a wh-question tag, and ``I do not have a book'' gives I BOOK HAVE NOT with a negation tag. The rules are not validated by signers.
+
+\textbf{Clip library.} The dictionary has 313 signs (263 INCLUDE classes and 50 grammar words); 262 have a clip, 51 do not, and none of the 26 fingerspelling letter clips exists yet. A clip is built offline from the landmarks of one INCLUDE sample and stores rotations and the source landmarks. No clip is signer reviewed. A gloss without a clip is reported (``no clip for X'') and skipped.
+
+\textbf{Retargeting.} At run time every frame is solved from the source landmarks for the avatar at hand: two-bone inverse kinematics for each arm with an elbow hinge, the wrist orientation from the palm, per-joint finger directions with joint-angle limits so that no finger bends backwards, and collision with a head sphere and a torso ellipse. Positions are scaled by the avatar's arm length, because the ratio of arm length to shoulder width differs between models, and the rest bend of the elbow of an A-pose model is undone. The same solver drives any VRM humanoid with three joints per finger.
+
+\textbf{Playback.} Inside a sign the pose is smoothed by an adaptive speed-based filter (minimum cutoff 6\,Hz, speed coefficient 0.3), between signs by a fixed first-order filter. Consecutive clips are blended with a smoothstep crossfade of 0.25\,s by default (0.15 to 0.3\,s allowed, 0.1\,s between fingerspelled letters), and every clip starts and ends in a relaxed rest pose. The default speed is 0.75$\times$. The face is neutral with blinking only: the clips carry no face data, and we do not draw emotional or grammatical expressions. Questions and negation appear only as a small rule-based head movement. The avatar is a freely licensed rigged character converted to VRM~\cite{gonzalez2020rocketbox}.
+
+\section{Interface}
+The Conversation tab shows every message in both directions as a pair of bubbles: ``You'' holds what the user said (typed text, or the English sentence built from recognized signs) and ``System (Gloss)'' holds the gloss chips. A percentage appears only on a recognized sign and is the number the model reported at run time. The avatar panel has play or pause, replay, speeds of 0.5, 0.75, 1 and 1.5, a progress bar, and highlights the chip of the sign being played. The camera panel can show or hide the landmark overlay of pose and hands. A sign below the threshold is shown as UNRECOGNIZED together with its real best-guess confidence. The interface states on the stage that clips are not signer reviewed.
+
+\section{Evaluation}\label{sec:eval}
+\textbf{Data and disclosure.} We use INCLUDE as processed in our setting: 4,284 videos of 262 classes (INCLUDE lists 263; one class has no released sample), with the authors' predefined split of 3,121 training, 347 validation and 816 test samples. The dataset carries no signer identifiers, so \emph{every result below is on the \splitlabel{}}. Model selection and thresholds use validation only; the test split was evaluated once per model. Pilot results are not reported.
+
+\begin{table}[t]
+\centering
+\caption{Models on INCLUDE (\splitlabel{}). Validation macro-F1 is mean $\pm$ SD over three seeds; test columns are the single test evaluation of the seed-0 model. Sources: three-seed and baseline result files in the repository.}
+\label{tab:models}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|l|r|c|c|c|c|}
+\hline
+Model & Params & Val F1 & Test top-1 & Test top-5 & Test F1\\
+\hline
+1D CNN & 343,558 & $0.913\pm0.009$ & 0.913 & 0.990 & 0.911\\
+BiGRU & 636,422 & $0.818\pm0.030$ & 0.793 & 0.973 & 0.787\\
+Transformer & 360,710 & $0.684\pm0.037$ & 0.733 & 0.960 & 0.710\\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Models.} Table~\ref{tab:models} shows that the CNN is the best model on this data, so it is the deployed one. At the live threshold of 0.7 the CNN's single test evaluation answers 86.8\,\% of the 816 test samples with 95.5\,\% of the answered samples correct. A face block of 50 eyebrow, eye and mouth points changed validation macro-F1 of the CNN by $+0.007$ (95\,\% interval $-0.026$ to $+0.040$) and was not adopted.
+
+\begin{table}[t]
+\centering
+\caption{CNN accuracy at the validation-chosen threshold on the 312 test videos of the browser-path corpus, mean $\pm$ SD over three seeds (\splitlabel{}). Offline: stored features. Browser: MediaPipe in a real browser on JPEG frames, in a 16:9 and a letterboxed 4:3 picture, with and without rescaling the vertical coordinate to 16:9. WA: confident wrong answers.}
+\label{tab:browser}
+\begin{tabular}{|l|c|c|}
+\hline
+Input & Accuracy & WA\\
+\hline
+Offline features & $0.85\pm0.03$ & \\
+Browser, 16:9 & $0.84\pm0.05$ & $0.04\pm0.00$\\
+Browser, 4:3, rescaled & $0.71\pm0.05$ & $0.07\pm0.01$\\
+Browser, 4:3, not rescaled & $0.06\pm0.02$ & $0.41\pm0.08$\\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Offline against browser input.} Table~\ref{tab:browser} shows that running the same videos through browser MediaPipe costs little in a 16:9 picture but about 14 points in a 4:3 picture, and that ignoring the picture shape of a 4:3 camera makes the model confidently wrong, which is why the browser rescales the vertical coordinate. A webcam of another shape or a signer who appears small in the picture is therefore a risk; the interface asks for a 16:9 camera and warns when the shoulders are narrower than 10\,\% of the picture width.
+
+\textbf{Frame rate.} Extraction reaches 6.7 frames per second, while the training features come from every second frame of the videos (12.5 frames per second). Thinning validation sequences to 6.7 frames per second lowered the CNN's validation macro-F1 from 0.913 to 0.881 on average over three seeds. Training with frame-rate augmentation changed validation macro-F1 by $+0.34$ points at 12.5 frames per second (95\,\% interval $-1.29$ to $+1.97$) and by $+0.99$ points at 6.7 (interval $-1.44$ to $+3.42$) over eight seeds per arm: no clear effect, so it was not adopted.
+
+\begin{table}[t]
+\centering
+\caption{Sign segmentation on synthetic streams of three to five test signs, 322 signs (\splitlabel{}). Rest frames: extra still frames inserted between signs; the rest frames are synthetic. Counts, percentage of the 322 signs in brackets.}
+\label{tab:seg}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+Rest & Split correctly & Recognized & Wrong accepted & UNRECOG.\\
+\hline
+0 & 242 (75.2) & 188 (58.4) & 20 (6.2) & 34 (10.6)\\
+10 & 316 (98.1) & 247 (76.7) & 22 (6.8) & 47 (14.6)\\
+20 & 320 (99.4) & 248 (77.0) & 23 (7.1) & 49 (15.2)\\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Segmentation.} Table~\ref{tab:seg} shows that with at least ten still frames between signs the segmenter splits 98.1\,\% of the signs correctly and 76.7\,\% are recognized correctly, against 82.8\,\% for whole isolated samples; with only the natural margins of the recordings, a quarter of the signs are merged with a neighbour or fragmented. Whole sentences were exactly right in 28 of 80 streams (35\,\%) with ten rest frames. The rest frames are synthetic and real people may pause differently.
+
+\textbf{A continuous-sentence test that fails.} We ran the deployed recognizer and segmenter once on 235 videos of ISL-CSLTR, a corpus of signed sentences with gloss annotations by its authors (no signer identifiers; a different dataset and recording setup) \todo{cite the corpus}. The segmenter found exactly one segment in 231 of 235 videos, 0 of 334 covered gloss tokens appeared among the answers, and none of the 99 answers (41.8\,\% of 237 segments passed the threshold) was a gloss of its sentence. The model, trained on isolated signs, answers a whole sentence with one class and never named a sign of the sentence. The pipeline therefore does \emph{not} perform continuous sentence recognition. The test also shows the open-vocabulary problem: signs outside the 262 classes are answered with some class instead of UNRECOGNIZED.
+
+\textbf{Text to gloss.} Against the corpus glosses of 101 sentences, the rule-based text-to-gloss step reaches an exact match of 0.030, a gloss word error rate of 0.782, a bag-of-glosses F1 of 0.508 and BLEU-4 of 2.5. The corpus keeps English word order and its own spellings while our rules reorder signs and drop function words, so the numbers measure agreement with that convention, not whether either is correct ISL.
+
+\begin{table}[t]
+\centering
+\caption{Avatar retargeting on the realistic avatar, 10 clips, 467 hand frames, forward kinematics. Position errors are in source shoulder widths, measured from the shoulder joint; ``clip tracks'' are the stored rotation tracks applied directly.}
+\label{tab:avatar}
+\begin{tabular}{|l|c|c|}
+\hline
+Measure & Clip tracks & Retargeter\\
+\hline
+Wrist position error & 0.39 & 0.005\\
+Index fingertip position error & 0.31 & 0.15\\
+Hand direction error (deg) & 25.8 & 0.2\\
+Hands inside head or body & 0.9\,\% & 0.2\,\%\\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Avatar.} Table~\ref{tab:avatar} compares the stored rotation tracks with the run-time retargeter on the avatar. On all 262 clips (8,140 frames) every rotation was finite and no finger joint other than the thumb left its allowed range. The smoothing filter reduced the jitter of the retargeted motion by 51\,\% with a median delay of 10 ms and kept 97.6\,\% of the largest stroke. In real GPU Chrome the 4.5\,MB avatar file loaded in 3.6\,s and playback ran at 118 to 120 frames per second on a 120\,Hz display, on a local server.
+
+\begin{table}[t]
+\centering
+\caption{Cost of each stage on the development machine (13th-generation Intel Core i5, headless Chrome, local server, 640$\times$480 input, no network). Median with 95th percentile in brackets.}
+\label{tab:latency}
+\begin{tabular}{|l|r|}
+\hline
+Stage & Time (ms)\\
+\hline
+Landmark extraction, per frame (CPU) & 149 (178)\\
+Preprocessing one sequence & 0.88 (1.15)\\
+Model forward pass, one sequence & 13.1 (29.7)\\
+One whole sign over the WebSocket & 33.6 (201.3)\\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Latency.} Table~\ref{tab:latency} shows that the browser's landmark extraction, about 150\,ms per frame, is the bottleneck; the server needs a few tens of milliseconds per sign. This is one machine, a local server and headless Chrome, so the numbers are not a promise for another setup.
+
+\section{Limitations and Ethics}
+\textbf{Limitations.} (1) Recognition is isolated sign by sign with pauses, not continuous sentences. (2) The vocabulary is 262 classes; other signs may be answered with a wrong class. (3) All results are on the \splitlabel{}, so a person may appear in both training and test, and absolute accuracies are optimistic for unseen signers. (4) No signer reviewed the 262 clips or the gloss rules; they are automatic retargets of one sample each and the rules are assumptions. (5) 51 glosses have no clip and no fingerspelling letter clip exists, so unknown words cannot be signed. (6) The face is neutral, so grammatical facial markers are not produced. (7) Accuracy on real webcam takes of real users, as opposed to webcam-like input derived from dataset videos, was not measured. (8) The system has no Deaf co-author or reviewer.
+
+\textbf{Ethics and licences.} The prototype sends landmark numbers only and stores no video. We used only the public INCLUDE videos and split lists and collected no new video of any person. The INCLUDE licence is stated differently by two sources (CC BY 4.0 and CC BY-NC-SA 4.0); we comply with the stricter one, so INCLUDE-derived material may only be shared non-commercially with attribution. The avatar model is under the MIT licence~\cite{gonzalez2020rocketbox}. The prototype is not a translation or interpreting service and must not be used where an error could harm a person.
+
+\section{Conclusion}
+\signbridge{} shows a complete, privacy-preserving chain between ISL and English in a browser, with a recognizer that refuses to guess below a validated threshold, a text-to-sign chain that reports what it cannot sign, and an avatar retargeter that works across body proportions. Its measurements also bound what it can do: isolated signs with pauses, a gap between offline and browser input that depends on picture shape, and no continuous sentence recognition. The next steps are review of the clips and rules by ISL signers, recording the missing signs and fingerspelling letters, and an evaluation with real webcam users. \todo{Add code and data availability statement.}
+
+\section*{Acknowledgment}
+We thank the INCLUDE authors for the dataset. \todo{add acknowledgments}
+
+\begin{thebibliography}{99}
+% Every entry below is written from memory: VERIFY title, authors, venue, year, pages and DOI of each one against the publisher page, and delete an entry and its sentence if it cannot be confirmed.
+\bibitem{sridhar2020include} A. Sridhar, R. G. Ganesan, P. Kumar, and M. Khapra, ``{INCLUDE}: A large scale dataset for {Indian} {Sign} {Language} recognition,'' in \emph{Proc. 28th ACM Int. Conf. Multimedia}, 2020, pp. 1366\textendash{}1375, doi: 10.1145/3394171.3413528. % VERIFY
+\bibitem{li2020wlasl} D. Li, C. Rodriguez, X. Yu, and H. Li, ``Word-level deep sign language recognition from video: A new large-scale dataset and methods comparison,'' in \emph{Proc. IEEE Winter Conf. Applications of Computer Vision (WACV)}, 2020, pp. 1459\textendash{}1469. % VERIFY
+\bibitem{jiang2021sam} S. Jiang, B. Sun, L. Wang, Y. Bai, K. Li, and Y. Fu, ``Skeleton aware multi-modal sign language recognition,'' in \emph{Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition Workshops (CVPRW)}, 2021. % VERIFY
+\bibitem{rastgoo2021survey} R. Rastgoo, K. Kiani, and S. Escalera, ``Sign language recognition: A deep survey,'' \emph{Expert Systems with Applications}, vol. 164, p. 113794, 2021, doi: 10.1016/j.eswa.2020.113794. % VERIFY
+\bibitem{bragg2019interdisciplinary} D. Bragg \emph{et al.}, ``Sign language recognition, generation, and translation: An interdisciplinary perspective,'' in \emph{Proc. 21st Int. ACM SIGACCESS Conf. Computers and Accessibility (ASSETS)}, 2019, pp. 16\textendash{}31, doi: 10.1145/3308561.3353774. % VERIFY
+\bibitem{lugaresi2019mediapipe} C. Lugaresi \emph{et al.}, ``{MediaPipe}: A framework for building perception pipelines,'' arXiv:1906.08172, 2019. % VERIFY
+\bibitem{bazarevsky2020blazepose} V. Bazarevsky, I. Grishchenko, K. Raveendran, T. Zhu, F. Zhang, and M. Grundmann, ``{BlazePose}: On-device real-time body pose tracking,'' arXiv:2006.10204, 2020. % VERIFY
+\bibitem{zhang2020mediapipehands} F. Zhang \emph{et al.}, ``{MediaPipe} Hands: On-device real-time hand tracking,'' arXiv:2006.10214, 2020. % VERIFY
+\bibitem{cho2014gru} K. Cho \emph{et al.}, ``Learning phrase representations using {RNN} encoder-decoder for statistical machine translation,'' in \emph{Proc. Conf. Empirical Methods in Natural Language Processing (EMNLP)}, 2014, pp. 1724\textendash{}1734. % VERIFY
+\bibitem{schuster1997birnn} M. Schuster and K. K. Paliwal, ``Bidirectional recurrent neural networks,'' \emph{IEEE Trans. Signal Processing}, vol. 45, no. 11, pp. 2673\textendash{}2681, 1997, doi: 10.1109/78.650093. % VERIFY
+\bibitem{vaswani2017attention} A. Vaswani \emph{et al.}, ``Attention is all you need,'' in \emph{Advances in Neural Information Processing Systems 30}, 2017. % VERIFY
+\bibitem{guo2017calibration} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On calibration of modern neural networks,'' in \emph{Proc. 34th Int. Conf. Machine Learning (ICML)}, 2017. % VERIFY
+\bibitem{gonzalez2020rocketbox} M. Gonzalez-Franco \emph{et al.}, ``The Rocketbox library and the utility of freely available rigged avatars,'' \emph{Frontiers in Virtual Reality}, vol. 1, 2020, doi: 10.3389/frvir.2020.561558. % VERIFY
+\bibitem{casiez2012oneeuro} G. Casiez, N. Roussel, and D. Vogel, ``1 euro filter: A simple speed-based low-pass filter for noisy input in interactive systems,'' in \emph{Proc. SIGCHI Conf. Human Factors in Computing Systems (CHI)}, 2012, pp. 2527\textendash{}2530. % VERIFY
+\end{thebibliography}
+
+\end{document}
