@@ -32,6 +32,7 @@ HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 CONTENT = HERE / "content"
 OUT = HERE / "SignBridge_Phase2_Report.docx"
+OUT_APP = HERE / "SignBridge_Phase2_Appendices.docx"
 TITLE = "SignBridge: Bidirectional Indian Sign Language Translation System Using MediaPipe, Deep Sequence Models and 3D Avatar Animation"
 YEAR = "2026-27"
 REPORT_KIND = "PHASE-2 PROJECT REPORT"
@@ -112,7 +113,7 @@ def setup_styles(doc):
     st = doc.styles
     n = st["Normal"]
     style_font(n, 12)
-    n.paragraph_format.line_spacing = 1.5
+    n.paragraph_format.line_spacing = 1.4
     n.paragraph_format.space_after = Pt(6)
     n.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     for name, size, before, after in (("Heading 1", 16, 0, 12), ("Heading 2", 14, 12, 6), ("Heading 3", 12, 10, 4)):
@@ -344,14 +345,17 @@ class Builder:
         sp.paragraph_format.space_after = Pt(4)
 
     # ---- sections and numbering
-    def start_main(self):
-        front = self.doc.sections[-1]
-        page_numbering(front, "lowerRoman", 1)
-        front.different_first_page_header_footer = True
-        fp = front.footer.paragraphs[0]
-        fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        add_field(fp, "PAGE", "i")
-        main = self.doc.add_section(WD_SECTION.NEW_PAGE)
+    def start_main(self, front=True):
+        if front:
+            front_sec = self.doc.sections[-1]
+            page_numbering(front_sec, "lowerRoman", 1)
+            front_sec.different_first_page_header_footer = True
+            fp = front_sec.footer.paragraphs[0]
+            fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            add_field(fp, "PAGE", "i")
+            main = self.doc.add_section(WD_SECTION.NEW_PAGE)
+        else:
+            main = self.doc.sections[0]
         main.different_first_page_header_footer = False
         page_numbering(main, "decimal", 1)
         main.header.is_linked_to_previous = False
@@ -481,17 +485,27 @@ def main():
     b.toc_page("LIST OF TABLES", 'TOC \\h \\z \\t "Table Caption,1"', brk=False)
     b.start_main()
     for f in sorted(CONTENT.glob("*.md")):
-        if f.name.startswith("00_"):
+        if f.name.startswith("00_") or f.name.startswith("09_"):  # the appendices are a separate file
             continue
         render(b, f)
     b.doc.core_properties.title = TITLE
     b.doc.core_properties.author = ""
     b.doc.save(OUT)
     print(f"wrote {OUT} (chapters {b.chapter}, placeholders on the title page {b.placeholders})")
+    # appendices as their own short document with the same header and footer
+    a = Builder()
+    a.start_main(front=False)
+    for f in sorted(CONTENT.glob("09_*.md")):
+        render(a, f)
+    a.doc.core_properties.title = TITLE + " (appendices)"
+    a.doc.core_properties.author = ""
+    a.doc.save(OUT_APP)
+    print(f"wrote {OUT_APP}")
     if USE_WORD:
         ps = HERE.parent / "report" / "update_fields.ps1"
-        res = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps), str(OUT)], capture_output=True, text=True)
-        print(res.stdout.strip() or res.stderr.strip())
+        for target in (OUT, OUT_APP):
+            res = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps), str(target)], capture_output=True, text=True)
+            print(res.stdout.strip() or res.stderr.strip())
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ Table: REST and WebSocket interfaces of the backend
 | GET `/api/review/mine`, POST `/api/review/submit` | Signer review of clips |
 | POST `/api/translation/english-to-gloss`, `/api/translation/gloss-to-english` | Older word-by-word translation module, not used by the interface |
 
+<<<PB>>>
 #! APPENDIX B: PROJECT STRUCTURE
 
 ```
@@ -39,6 +40,7 @@ docs/                architecture, evaluation results, design documents, diagram
 paper/               conference paper sources and this report
 ```
 
+<<<PB>>>
 #! APPENDIX C: GLOSSARY
 
 Table: Terms used in the report

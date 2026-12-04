@@ -123,15 +123,15 @@ Table: Tools and their use
 
 The interface has tabs for the Conversation (the default view), Sign to English, English to Sign, Record sign, Signer review and Landmark check. The Conversation view brings both directions together.
 
-![Sign to text in the conversation view: the accepted sign HAT with its confidence, the gloss so far and the English sentence](docs/diagrams/light/ui_conversation_sign_to_text.png){w=15}
+![Sign to text in the conversation view: the accepted sign HAT with its confidence, the gloss so far and the English sentence](docs/diagrams/light/ui_conversation_sign_to_text.png){w=11.5}
 
 In the sign-to-text direction the camera panel shows the signer with an optional landmark overlay. The accepted signs appear as chips with the confidence that the model reported, the gloss so far and the English sentence are shown below them, and a sign below the threshold is shown as UNRECOGNIZED with its confidence.
 
-![Both directions in the conversation view: a signed message and a typed message that the avatar is signing, with the current gloss chip highlighted](docs/diagrams/light/ui_conversation_text_to_sign.png){w=15}
+![Both directions in the conversation view: a signed message and a typed message that the avatar is signing, with the current gloss chip highlighted](docs/diagrams/light/ui_conversation_text_to_sign.png){w=11.5}
 
 In the text-to-sign direction the typed message appears as a "You" bubble, the gloss appears in a "System (Gloss)" bubble as chips, and a gloss that has no clip is marked "no clip". The avatar panel has play or pause, replay, speed 0.5x, 0.75x, 1x and 1.5x and a progress bar, and it highlights the chip of the sign that is being played.
 
-![Sign to English tab: isolated recognition with the landmark buffer, the top predictions and the English sentence](docs/diagrams/light/ui_sign_to_english.png){w=15}
+![Sign to English tab: isolated recognition with the landmark buffer, the top predictions and the English sentence](docs/diagrams/light/ui_sign_to_english.png){w=11.5}
 
 ## Advantages and Disadvantages
 
